@@ -9,9 +9,9 @@ import (
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 
-	"infracanvas/internal/models"
-	"infracanvas/pkg/orchestrator"
-	"infracanvas/pkg/output"
+	"github.com/bytestrix/InfraCanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/pkg/orchestrator"
+	"github.com/bytestrix/InfraCanvas/pkg/output"
 )
 
 var (

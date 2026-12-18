@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 )
 
 // GetRuntimeInfo collects container runtime information. Works against

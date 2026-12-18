@@ -1,0 +1,12 @@
+coverage:
+  status:
+    project:
+      default:
+        target: 90%
+        threshold: 1%
+    patch: off
+
+ignore:
+  - "frontend/**"
+  - "cmd/infracanvas/main.go"
+  - "**/node_modules/**"

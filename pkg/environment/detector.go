@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 )
 
 // Environment represents the detected environment

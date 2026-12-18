@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 )
 
 // Candidate unix sockets, in priority order. Covers snap LXD, deb LXD, and Incus.

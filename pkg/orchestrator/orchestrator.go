@@ -6,14 +6,14 @@ import (
 	"sync"
 	"time"
 
-	"infracanvas/internal/models"
-	"infracanvas/internal/redactor"
-	"infracanvas/pkg/discovery/docker"
-	"infracanvas/pkg/discovery/host"
-	"infracanvas/pkg/discovery/kubernetes"
-	"infracanvas/pkg/discovery/lxd"
-	"infracanvas/pkg/health"
-	"infracanvas/pkg/relationships"
+	"github.com/bytestrix/InfraCanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/redactor"
+	"github.com/bytestrix/InfraCanvas/pkg/discovery/docker"
+	"github.com/bytestrix/InfraCanvas/pkg/discovery/host"
+	"github.com/bytestrix/InfraCanvas/pkg/discovery/kubernetes"
+	"github.com/bytestrix/InfraCanvas/pkg/discovery/lxd"
+	"github.com/bytestrix/InfraCanvas/pkg/health"
+	"github.com/bytestrix/InfraCanvas/pkg/relationships"
 
 	"k8s.io/client-go/rest"
 )

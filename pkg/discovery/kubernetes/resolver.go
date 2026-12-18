@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"

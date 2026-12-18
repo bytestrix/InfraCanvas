@@ -6,8 +6,8 @@ import (
 	"strings"
 	"syscall"
 
-	"infracanvas/internal/models"
-	"infracanvas/pkg/validation"
+	"github.com/bytestrix/InfraCanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/pkg/validation"
 )
 
 // getResourceUsage collects current CPU, memory, and disk usage (internal implementation)

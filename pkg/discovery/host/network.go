@@ -5,10 +5,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
-	"infracanvas/internal/models"
-	"infracanvas/pkg/validation"
+	"github.com/bytestrix/InfraCanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/pkg/validation"
 )
 
 // GetNetworkInterfaces collects all network interfaces
@@ -222,8 +223,11 @@ func parseListeningPorts(path string, protocol string) ([]models.ListeningPort, 
 		}
 
 		// Parse port from hex
-		var port int
-		_, _ = fmt.Sscanf(parts[1], "%X", &port)
+		portValue, err := strconv.ParseUint(parts[1], 16, 16)
+		if err != nil {
+			continue
+		}
+		port := int(portValue)
 
 		// Validate port range
 		if err := validation.ValidateRange(float64(port), 0, 65535, "port", path); err != nil {

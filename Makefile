@@ -6,7 +6,7 @@ BUILD_DIR=bin
 VERSION?=dev
 COMMIT=$(shell git rev-parse --short HEAD 2>/dev/null || echo "unknown")
 BUILD_DATE=$(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
-VERSION_FLAGS=-X infracanvas/cmd/infracanvas/cmd.Version=$(VERSION) -X infracanvas/cmd/infracanvas/cmd.GitCommit=$(COMMIT) -X infracanvas/cmd/infracanvas/cmd.BuildDate=$(BUILD_DATE)
+VERSION_FLAGS=-X github.com/bytestrix/InfraCanvas/cmd/infracanvas/cmd.Version=$(VERSION) -X github.com/bytestrix/InfraCanvas/cmd/infracanvas/cmd.GitCommit=$(COMMIT) -X github.com/bytestrix/InfraCanvas/cmd/infracanvas/cmd.BuildDate=$(BUILD_DATE)
 LDFLAGS=-ldflags "$(VERSION_FLAGS)"
 RELEASE_LDFLAGS=-ldflags "$(VERSION_FLAGS) -s -w"
 

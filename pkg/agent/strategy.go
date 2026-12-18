@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"infracanvas/internal/models"
-	"infracanvas/pkg/orchestrator"
+	"github.com/bytestrix/InfraCanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/pkg/orchestrator"
 )
 
 // CollectionStrategy defines how data should be collected

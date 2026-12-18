@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/docker/docker/api/types/network"
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 )
 
 // GetNetworks collects all Docker networks

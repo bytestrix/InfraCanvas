@@ -10,8 +10,8 @@ import (
 	"net/http"
 	"time"
 
-	"infracanvas/internal/models"
-	"infracanvas/pkg/retry"
+	"github.com/bytestrix/InfraCanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/pkg/retry"
 )
 
 // BackendClient handles communication with the backend platform

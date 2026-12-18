@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"infracanvas/pkg/retry"
+	"github.com/bytestrix/InfraCanvas/pkg/retry"
 )
 
 // CloudMetadata represents cloud provider metadata

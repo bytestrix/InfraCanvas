@@ -1,6 +1,6 @@
 package output
 
-import "infracanvas/internal/models"
+import "github.com/bytestrix/InfraCanvas/internal/models"
 
 // Formatter is the interface for all output formatters
 type Formatter interface {

@@ -2,7 +2,7 @@ package permissions_test
 
 import (
 	"fmt"
-	"infracanvas/pkg/permissions"
+	"github.com/bytestrix/InfraCanvas/pkg/permissions"
 )
 
 func ExampleChecker_ValidatePermissions() {

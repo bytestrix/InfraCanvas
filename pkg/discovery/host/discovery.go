@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 )
 
 // DiscoverAll performs a complete host discovery

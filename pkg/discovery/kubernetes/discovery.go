@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/client-go/kubernetes"
@@ -14,7 +14,7 @@ import (
 
 // Discovery implements Kubernetes-level infrastructure discovery
 type Discovery struct {
-	clientset         *kubernetes.Clientset
+	clientset         kubernetes.Interface
 	config            *rest.Config
 	cache             *Cache
 	connectedContexts int

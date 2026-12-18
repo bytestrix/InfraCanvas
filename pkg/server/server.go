@@ -19,9 +19,9 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"infracanvas/pkg/audit"
-	"infracanvas/pkg/clustermgr"
-	"infracanvas/pkg/runstate"
+	"github.com/bytestrix/InfraCanvas/pkg/audit"
+	"github.com/bytestrix/InfraCanvas/pkg/clustermgr"
+	"github.com/bytestrix/InfraCanvas/pkg/runstate"
 )
 
 // Message type constants — shared with agent and browser clients.

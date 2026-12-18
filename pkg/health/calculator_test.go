@@ -3,7 +3,7 @@ package health
 import (
 	"testing"
 
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 )
 
 func TestCalculateHostHealth(t *testing.T) {

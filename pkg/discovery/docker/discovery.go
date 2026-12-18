@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/docker/docker/client"
-	"infracanvas/internal/models"
-	"infracanvas/internal/redactor"
-	"infracanvas/pkg/dockerhost"
+	"github.com/bytestrix/InfraCanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/redactor"
+	"github.com/bytestrix/InfraCanvas/pkg/dockerhost"
 )
 
 // Discovery implements Docker-level infrastructure discovery. Despite the

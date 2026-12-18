@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 )
 
 // Calculator implements the HealthCalculator interface

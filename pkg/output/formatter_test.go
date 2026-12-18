@@ -3,7 +3,7 @@ package output
 import (
 	"encoding/json"
 	"fmt"
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 	"strings"
 	"testing"
 	"time"

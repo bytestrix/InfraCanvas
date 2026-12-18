@@ -7,6 +7,8 @@
 <p align="center">
   <a href="https://github.com/bytestrix/InfraCanvas/releases/latest"><img src="https://img.shields.io/github/v/release/bytestrix/InfraCanvas?color=success&label=Release" alt="Latest release"></a>
   <a href="https://github.com/bytestrix/InfraCanvas/actions/workflows/ci.yml"><img src="https://github.com/bytestrix/InfraCanvas/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://pkg.go.dev/github.com/bytestrix/InfraCanvas"><img src="https://pkg.go.dev/badge/github.com/bytestrix/InfraCanvas.svg" alt="Go Reference"></a>
+  <a href="https://app.codecov.io/gh/bytestrix/InfraCanvas"><img src="https://codecov.io/gh/bytestrix/InfraCanvas/graph/badge.svg" alt="Coverage"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL_v3-blue.svg" alt="License: AGPL v3"></a>
 </p>
 

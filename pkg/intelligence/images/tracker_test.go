@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 )
 
 func TestNewTracker(t *testing.T) {

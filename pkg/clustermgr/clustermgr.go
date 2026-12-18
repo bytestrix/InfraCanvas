@@ -25,11 +25,11 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 
-	"infracanvas/internal/redactor"
+	"github.com/bytestrix/InfraCanvas/internal/redactor"
 
-	"infracanvas/pkg/agent"
-	k8sdiscovery "infracanvas/pkg/discovery/kubernetes"
-	"infracanvas/pkg/runstate"
+	"github.com/bytestrix/InfraCanvas/pkg/agent"
+	k8sdiscovery "github.com/bytestrix/InfraCanvas/pkg/discovery/kubernetes"
+	"github.com/bytestrix/InfraCanvas/pkg/runstate"
 )
 
 // ContextOption describes one context found in an uploaded kubeconfig, for

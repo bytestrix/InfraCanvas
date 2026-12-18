@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"infracanvas/pkg/clustermgr"
+	"github.com/bytestrix/InfraCanvas/pkg/clustermgr"
 )
 
 func postJSON(t *testing.T, url, body string, header map[string]string) int {

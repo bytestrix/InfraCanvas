@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"infracanvas/internal/models"
-	"infracanvas/pkg/validation"
+	"github.com/bytestrix/InfraCanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/pkg/validation"
 )
 
 // parseProcess parses process information from /proc/<pid>/

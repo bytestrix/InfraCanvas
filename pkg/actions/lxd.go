@@ -19,7 +19,7 @@ import (
 	dockertypes "github.com/docker/docker/api/types"
 	"github.com/gorilla/websocket"
 
-	lxddiscovery "infracanvas/pkg/discovery/lxd"
+	lxddiscovery "github.com/bytestrix/InfraCanvas/pkg/discovery/lxd"
 )
 
 // LXDExecutor handles actions and interactive exec sessions for LXD/Incus instances.

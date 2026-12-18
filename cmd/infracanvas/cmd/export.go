@@ -9,7 +9,7 @@ import (
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 
-	"infracanvas/pkg/orchestrator"
+	"github.com/bytestrix/InfraCanvas/pkg/orchestrator"
 )
 
 var (

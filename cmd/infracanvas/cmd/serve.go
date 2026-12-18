@@ -16,13 +16,13 @@ import (
 	"syscall"
 	"time"
 
-	"infracanvas/pkg/agent"
-	"infracanvas/pkg/audit"
-	"infracanvas/pkg/clustermgr"
-	"infracanvas/pkg/runstate"
-	"infracanvas/pkg/server"
-	"infracanvas/pkg/tunnel"
-	"infracanvas/pkg/webui"
+	"github.com/bytestrix/InfraCanvas/pkg/agent"
+	"github.com/bytestrix/InfraCanvas/pkg/audit"
+	"github.com/bytestrix/InfraCanvas/pkg/clustermgr"
+	"github.com/bytestrix/InfraCanvas/pkg/runstate"
+	"github.com/bytestrix/InfraCanvas/pkg/server"
+	"github.com/bytestrix/InfraCanvas/pkg/tunnel"
+	"github.com/bytestrix/InfraCanvas/pkg/webui"
 
 	"github.com/spf13/cobra"
 )

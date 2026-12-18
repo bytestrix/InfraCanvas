@@ -7,8 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"infracanvas/internal/models"
-	"infracanvas/pkg/orchestrator"
+	"github.com/bytestrix/InfraCanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/pkg/orchestrator"
 )
 
 var (

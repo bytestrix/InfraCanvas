@@ -6,7 +6,7 @@ import (
 
 	"k8s.io/client-go/rest"
 
-	"infracanvas/pkg/runstate"
+	"github.com/bytestrix/InfraCanvas/pkg/runstate"
 )
 
 const testKubeconfig = `apiVersion: v1

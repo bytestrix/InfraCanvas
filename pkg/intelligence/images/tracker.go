@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 )
 
 // Tracker tracks and analyzes container images across Docker and Kubernetes layers

@@ -14,7 +14,6 @@
 import { MarkerType, type Node, type Edge } from 'reactflow'
 import { type GraphNode, type GraphEdge, type NodeHealth, getNodeColor, getNodeIcon } from '@/types'
 import { type InfraNodeData } from '@/components/canvas/InfraNode'
-import { NS_HEADER_W, NS_HEADER_H } from '@/components/canvas/NamespaceGroupNode'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -26,30 +25,26 @@ export interface HealthCounts {
 }
 
 export interface GroupInfo {
-  id: string          // "group:container" or "group:pod@kube-system"
-  /** Group key: `type`, or `type@namespace` for namespaced resources. */
-  key: string
-  type: string        // "container" / "pod"
-  label: string       // "Containers" / "Pods"
+  id: string          // "group:container"
+  /** Stable resource key used by the agent overview's synthetic groups. */
+  key?: string
+  type: string        // "container"
+  label: string       // "Containers"
   count: number
   healthCounts: HealthCounts
   nodes: GraphNode[]
-  /** Owning namespace, or '' when this group is not namespaced. */
-  namespace: string
+  /** Optional namespace scope for synthetic groups outside the canvas. */
+  namespace?: string
 }
 
 export interface GroupNodeData {
   groupType: string
-  /** Group key: `type`, or `type@namespace`. Unique per canvas node. */
-  groupKey: string
   label: string
   count: number
   healthCounts: HealthCounts
   color: string
   icon: string
   isCritical: boolean  // >50% degraded/unhealthy → pulse dot
-  /** Owning namespace, shown as a subtitle so the node states where it lives. */
-  namespace: string
   /** Opens the "•••" drill-down menu listing this group's individual members. */
   onOpenPicker?: (nodeId: string, e: React.MouseEvent) => void
 }
@@ -57,72 +52,16 @@ export interface GroupNodeData {
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 /** Types that always render as individual nodes (logically unique / 1 instance) */
-export const SINGLETON_TYPES = new Set([
+const SINGLETON_TYPES = new Set([
   'host',
   'cluster',
   'container_runtime',
   'image_group',
-  // Namespaces are the anchors the k8s hierarchy hangs off. Bundling them
-  // into one "Namespaces ×3" node is what forced every namespace-scoped
-  // resource into a flat type group, because the parent that explained
-  // ownership was itself hidden inside a group. They render individually.
+  // Namespaces anchor the k8s hierarchy. Bundling them into one
+  // 'Namespaces x N' node hides the parent that explains ownership,
+  // forcing namespace-scoped resources into a flat type group.
   'namespace',
 ])
-
-/**
- * Types that live inside a Kubernetes namespace.
- *
- * Grouping these by type alone is what made the canvas unreadable: 9 pods
- * spread over 2 namespaces collapsed into one `Pods ×9` node, so the split
- * (8 in kube-system, 1 in local-path-storage) was only visible by opening a
- * side drawer. Scoping the group key by namespace makes the canvas show the
- * real shape of the cluster at a glance.
- */
-export const NAMESPACE_SCOPED_TYPES = new Set([
-  'pod',
-  'deployment',
-  'statefulset',
-  'daemonset',
-  'job',
-  'cronjob',
-  'k8s_service',
-  'ingress',
-  'pvc',
-])
-
-/** Namespace a node belongs to, or '' when it is not namespaced. */
-export function namespaceOf(node: GraphNode): string {
-  const ns = node.metadata?.namespace
-  return typeof ns === 'string' && ns ? ns : ''
-}
-
-/**
- * Group key for a type: `type` for global resources, `type@namespace` for
- * namespaced ones. Scoped groups nest under their namespace node.
- */
-export function groupKeyFor(type: string, namespace: string): string {
-  return NAMESPACE_SCOPED_TYPES.has(type) && namespace ? `${type}@${namespace}` : type
-}
-
-/** Group id (canvas-level) for a group key. Unscoped types keep the legacy
- *  `group:<type>` form so existing expansion state keeps working. */
-export function groupIdFor(key: string): string {
-  return `group:${key}`
-}
-
-/**
- * The "ctx:<name>/" cluster prefix an entity id carries, or '' for the
- * primary cluster. Mirrors the backend multi-cluster ID scheme, so the same
- * namespace name in two clusters stays two distinct namespaces instead of
- * being merged into one group.
- */
-function clusterKeyOf(id: string): string {
-  if (id.startsWith('ctx:')) {
-    const i = id.indexOf('/')
-    if (i >= 0) return id.slice(0, i + 1)
-  }
-  return ''
-}
 
 const TYPE_LABELS: Record<string, string> = {
   host: 'Host',
@@ -206,7 +145,44 @@ export function isCriticalGroup(hc: HealthCounts, total: number): boolean {
   return total > 0 && (hc.degraded + hc.unhealthy) / total > 0.5
 }
 
+/** The "ctx:<name>/" cluster prefix an entity id carries, or '' for the
+ * primary cluster. Mirrors the backend multi-cluster ID scheme. */
+function clusterKeyOf(id: string): string {
+  if (id.startsWith('ctx:')) {
+    const i = id.indexOf('/')
+    if (i >= 0) return id.slice(0, i + 1)
+  }
+  return ''
+}
+
 // ─── Main function ────────────────────────────────────────────────────────────
+
+// Namespaced resources that get their own group per namespace, so the canvas
+// shows the real shape of the cluster instead of one 'Pods x N' card.
+export const NAMESPACE_SCOPED_TYPES = new Set([
+  'pod', 'deployment', 'statefulset', 'daemonset', 'job', 'cronjob',
+  'k8s_service', 'ingress', 'pvc',
+])
+
+/** Namespace a node belongs to, or '' when it is not namespaced. */
+export function namespaceOf(node: GraphNode): string {
+  const ns = node.metadata?.namespace
+  return typeof ns === 'string' && ns ? ns : ''
+}
+
+/** Group key: type for global resources, type@namespace for namespaced ones. */
+export function groupKeyFor(type: string, namespace: string): string {
+  return NAMESPACE_SCOPED_TYPES.has(type) && namespace ? `${type}@${namespace}` : type
+}
+
+/** Canvas group id for a group key. Unscoped types keep the legacy group:<type>. */
+export function groupIdFor(key: string): string {
+  return `group:${key}`
+}
+
+// Namespace header size (mirrors NamespaceGroupNode).
+const NS_HEADER_W = 280
+const NS_HEADER_H = 76
 
 /**
  * Build a grouped display graph.
@@ -250,6 +226,9 @@ export function buildGroupedGraph(
   // 3. Decide: individual vs group
   const groups = new Map<string, GroupInfo>()
   const individualIds = new Set<string>()
+  // group canvas id → ids of members picked out of it, so each one can be
+  // drawn with a membership edge back to its own group.
+  const pickedByGroup = new Map<string, string[]>()
 
   for (const [key, nodes] of byKey) {
     const type = nodes[0].type
@@ -271,6 +250,10 @@ export function buildGroupedGraph(
     const picked = nodes.filter((n) => expandedNodeIds.has(n.id))
     const remaining = nodes.filter((n) => !expandedNodeIds.has(n.id))
     for (const n of picked) individualIds.add(n.id)
+
+    if (remaining.length > 0 && picked.length > 0) {
+      pickedByGroup.set(gid, picked.map((n) => n.id))
+    }
 
     if (remaining.length > 0) {
       const hc = countHealth(remaining)
@@ -407,6 +390,20 @@ export function buildGroupedGraph(
     { source: string; target: string; edgeType: string; count: number }
   >()
 
+  // Nodes pulled out of a collapsed group via the "•••" picker, mapped to the
+  // group they came from. Without an explicit edge below, a revealed member
+  // sits on the canvas attached to nothing that explains where it belongs —
+  // its real edges only point at whatever the group was connected to, so it
+  // reads as a child of whichever group happened to be nearest on screen.
+  for (const [groupId, nodeIds] of pickedByGroup) {
+    for (const nodeId of nodeIds) {
+      const key = `${groupId}→${nodeId}→MEMBER_OF`
+      if (!bundle.has(key)) {
+        bundle.set(key, { source: groupId, target: nodeId, edgeType: 'MEMBER_OF', count: 1 })
+      }
+    }
+  }
+
   for (const e of rawEdges) {
     const srcIds = toCanvas.has(e.source) ? [toCanvas.get(e.source)!] : resolveBackward(e.source)
     const tgtIds = toCanvas.has(e.target) ? [toCanvas.get(e.target)!] : resolveForward(e.target)
@@ -430,20 +427,17 @@ export function buildGroupedGraph(
   // guaranteed to emit them for every resource type, so the ownership edge is
   // stated explicitly. Without it a `Pods ×8` node sits on the canvas with
   // nothing indicating it belongs to kube-system.
-  //
-  // Runs *after* the raw-edge loop on purpose: inserting first would let the
-  // real edges increment the synthetic entry and inflate the bundled `×N`.
   if (filtered.some((n) => n.type === 'namespace')) {
     // namespace label + cluster prefix → its canvas node id
     const nsCanvasByName = new Map<string, string>()
     for (const n of filtered) {
       if (n.type !== 'namespace') continue
-      nsCanvasByName.set(clusterKeyOf(n.id) + ' ' + String(n.label ?? ''), n.id)
+      nsCanvasByName.set(clusterKeyOf(n.id) + ' ' + String(n.label ?? ''), n.id)
     }
 
     for (const [, g] of groups) {
       if (!g.namespace) continue
-      const nsId = nsCanvasByName.get(clusterKeyOf(g.nodes[0].id) + ' ' + g.namespace)
+      const nsId = nsCanvasByName.get(clusterKeyOf(g.nodes[0].id) + ' ' + g.namespace)
       if (!nsId || nsId === g.id || !canvasIds.has(nsId)) continue
       const key = `${nsId}→${g.id}→CONTAINS`
       if (!bundle.has(key)) {
@@ -451,6 +445,7 @@ export function buildGroupedGraph(
       }
     }
   }
+
 
   // 7. Add synthetic bridge edges between islands that are logically connected
   //    but have no direct edge in the raw data (host ↔ cluster, host ↔ runtime).

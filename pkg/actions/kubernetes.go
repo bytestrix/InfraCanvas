@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	k8sdiscovery "infracanvas/pkg/discovery/kubernetes"
+	k8sdiscovery "github.com/bytestrix/InfraCanvas/pkg/discovery/kubernetes"
 
 	policyv1 "k8s.io/api/policy/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"

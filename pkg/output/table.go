@@ -2,7 +2,7 @@ package output
 
 import (
 	"fmt"
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 	"sort"
 	"strings"
 	"time"

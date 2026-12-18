@@ -6,7 +6,7 @@ import (
 	"log"
 
 	"github.com/spf13/cobra"
-	"infracanvas/pkg/agent"
+	"github.com/bytestrix/InfraCanvas/pkg/agent"
 )
 
 var (

@@ -3,8 +3,8 @@ package images_test
 import (
 	"fmt"
 
-	"infracanvas/internal/models"
-	"infracanvas/pkg/intelligence/images"
+	"github.com/bytestrix/InfraCanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/pkg/intelligence/images"
 )
 
 // Example demonstrates basic usage of the image tracker

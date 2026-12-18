@@ -2,7 +2,7 @@ package output
 
 import (
 	"encoding/json"
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 )
 
 // JSONFormatter formats InfraSnapshot as JSON

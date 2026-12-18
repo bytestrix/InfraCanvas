@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"infracanvas/pkg/actions"
+	"github.com/bytestrix/InfraCanvas/pkg/actions"
 )
 
 // Example demonstrates how to use the action executor to restart a systemd service

@@ -1,6 +1,6 @@
 package health
 
-import "infracanvas/internal/models"
+import "github.com/bytestrix/InfraCanvas/internal/models"
 
 // HealthCalculator defines the interface for calculating entity health status
 type HealthCalculator interface {

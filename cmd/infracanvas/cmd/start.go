@@ -6,8 +6,8 @@ import (
 	"os"
 	"strconv"
 
-	"infracanvas/pkg/agent"
-	"infracanvas/pkg/discovery/lxd"
+	"github.com/bytestrix/InfraCanvas/pkg/agent"
+	"github.com/bytestrix/InfraCanvas/pkg/discovery/lxd"
 
 	"github.com/spf13/cobra"
 )

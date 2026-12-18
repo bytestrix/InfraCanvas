@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"infracanvas/pkg/runstate"
+	"github.com/bytestrix/InfraCanvas/pkg/runstate"
 )
 
 // Entry is one immutable audit event. A single logical action produces two

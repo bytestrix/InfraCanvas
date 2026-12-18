@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"infracanvas/pkg/runstate"
+	"github.com/bytestrix/InfraCanvas/pkg/runstate"
 )
 
 // MachineID returns a stable identifier for this machine, generated once and

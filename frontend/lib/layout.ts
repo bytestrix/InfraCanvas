@@ -12,7 +12,6 @@
 
 import dagre from '@dagrejs/dagre'
 import { Node, Edge } from 'reactflow'
-import { GROUP_NODE_WIDTH, GROUP_NODE_HEIGHT } from './graphPreprocess'
 
 export const NODE_WIDTH = 220
 export const NODE_HEIGHT = 100
@@ -239,30 +238,173 @@ export function applyGroupedZoneLayout(nodes: Node[]): Node[] {
   return result
 }
 
-// ─── Namespace-scoped hierarchy layout ────────────────────────────────────────
+// ─── Namespace-grouped layout ─────────────────────────────────────────────────
 
 /**
- * Lays the grouped canvas out as a namespace hierarchy instead of a flat grid.
+ * Groups nodes that have metadata.namespace under their namespace container node.
+ * Each namespace is sized to contain its children, then an outer dagre arranges
+ * namespace boxes + top-level nodes (cluster, k8s node, host, docker containers).
  *
- * The flat grid bucketed every resource type into its own row, so `Pods ×9`
- * sat on the same tier as `DaemonSets ×2` with nothing saying which namespace
- * either belonged to. Grouping keys are already namespace-scoped by
- * `buildGroupedGraph`, so all this has to do is honour that: each namespace
- * gets its own column with its scoped child groups stacked beneath it, and
- * every node that is *not* namespace-scoped keeps the existing zone/tier rows.
- *
- * Each namespace column is sized to the widest child row it has to hold, so
- * two namespaces with different numbers of resource types cannot overlap.
+ * Result: namespace boxes appear as compact, labelled areas instead of dozens of
+ * individual nodes all spread across one very wide rank.
  */
+export function applyNamespaceGroupLayout(
+  nodes: Node[],
+  edges: Edge[],
+): { nodes: Node[]; edges: Edge[] } {
+  // ── 1. Identify namespace nodes ───────────────────────────────────────────
+  const nsNodes = nodes.filter((n) => n.data?.nodeType === 'namespace')
+
+  // No namespaces visible → fall back to flat layout
+  if (nsNodes.length === 0) {
+    return applyDagreLayout(nodes, edges)
+  }
+
+  const nsIdByName = new Map<string, string>()  // namespace name → node id
+  const nsIdSet = new Set(nsNodes.map((n) => n.id))
+  for (const ns of nsNodes) {
+    nsIdByName.set(String(ns.data?.label ?? ''), ns.id)
+  }
+
+  // ── 2. Sort nodes into namespace children vs top-level ────────────────────
+  const childrenByNs = new Map<string, Node[]>()
+  const topLevel: Node[] = []
+
+  for (const node of nodes) {
+    if (nsIdSet.has(node.id)) continue  // namespace node itself — handled separately
+
+    const ns = String((node.data?.metadata as Record<string, unknown>)?.namespace ?? '')
+    if (ns && nsIdByName.has(ns)) {
+      const nsId = nsIdByName.get(ns)!
+      const bucket = childrenByNs.get(nsId) ?? []
+      bucket.push(node)
+      childrenByNs.set(nsId, bucket)
+    } else {
+      topLevel.push(node)
+    }
+  }
+
+  // ── 3. Layout children within each namespace (compact LR dagre) ───────────
+  type InnerLayout = { relNodes: Node[]; w: number; h: number }
+  const innerLayouts = new Map<string, InnerLayout>()
+
+  for (const [nsId, children] of childrenByNs) {
+    if (children.length === 0) continue
+
+    const childSet = new Set(children.map((c) => c.id))
+    const innerEdges = edges.filter(
+      (e) => childSet.has(e.source) && childSet.has(e.target)
+    )
+
+    const ig = new dagre.graphlib.Graph({ multigraph: true })
+    ig.setDefaultEdgeLabel(() => ({}))
+    ig.setGraph({ rankdir: 'LR', ranksep: 40, nodesep: 16, marginx: 10, marginy: 10 })
+
+    for (const c of children) {
+      ig.setNode(c.id, { width: NODE_WIDTH, height: NODE_HEIGHT })
+    }
+    for (const e of innerEdges) {
+      ig.setEdge(e.source, e.target, {}, e.id)
+    }
+
+    dagre.layout(ig)
+
+    let maxX = 0
+    let maxY = 0
+    const relNodes = children.map((c) => {
+      const dp = ig.node(c.id)
+      const x = dp.x - NODE_WIDTH / 2
+      const y = dp.y - NODE_HEIGHT / 2
+      maxX = Math.max(maxX, x + NODE_WIDTH)
+      maxY = Math.max(maxY, y + NODE_HEIGHT)
+      // Position is relative — will be offset by NS_PAD after outer layout
+      return { ...c, position: { x: x + NS_PAD.left, y: y + NS_PAD.top } }
+    })
+
+    innerLayouts.set(nsId, {
+      relNodes,
+      w: Math.max(maxX + NS_PAD.left + NS_PAD.right, NS_MIN_W),
+      h: Math.max(maxY + NS_PAD.top + NS_PAD.bottom, NS_MIN_H),
+    })
+  }
+
+  // ── 4. Size namespace nodes to contain their children ─────────────────────
+  const sizedNsNodes = nsNodes.map((ns) => {
+    const inner = innerLayouts.get(ns.id)
+    const w = inner?.w ?? NS_MIN_W
+    const h = inner?.h ?? NS_MIN_H
+    return {
+      ...ns,
+      width: w,
+      height: h,
+      style: { ...(ns.style ?? {}), width: w, height: h },
+    }
+  })
+
+  // ── 5. Outer dagre: namespace boxes + top-level nodes ─────────────────────
+  const outerAll = [...topLevel, ...sizedNsNodes]
+  const outerIdSet = new Set(outerAll.map((n) => n.id))
+
+  // Only keep edges where both endpoints are outer-level (not inside a namespace)
+  const outerEdges = edges.filter(
+    (e) => outerIdSet.has(e.source) && outerIdSet.has(e.target)
+  )
+
+  const og = new dagre.graphlib.Graph({ multigraph: true })
+  og.setDefaultEdgeLabel(() => ({}))
+  og.setGraph({ rankdir: 'TB', ranksep: 60, nodesep: 30, marginx: 40, marginy: 40 })
+
+  for (const n of outerAll) {
+    og.setNode(n.id, {
+      width: n.width ?? NODE_WIDTH,
+      height: n.height ?? NODE_HEIGHT,
+    })
+  }
+  for (const e of outerEdges) {
+    og.setEdge(e.source, e.target, {}, e.id)
+  }
+
+  dagre.layout(og)
+
+  const outerPositioned = outerAll.map((n) => {
+    const dp = og.node(n.id)
+    return {
+      ...n,
+      position: {
+        x: dp.x - (n.width ?? NODE_WIDTH) / 2,
+        y: dp.y - (n.height ?? NODE_HEIGHT) / 2,
+      },
+    }
+  })
+
+  // ── 6. Attach children to parent namespace nodes ──────────────────────────
+  // Positions stay relative to namespace origin (set in step 3).
+  // parentNode + extent:'parent' tells ReactFlow to render them inside the ns box.
+  const finalChildren: Node[] = []
+  for (const [nsId, inner] of innerLayouts) {
+    for (const child of inner.relNodes) {
+      finalChildren.push({
+        ...child,
+        parentNode: nsId,
+        extent: 'parent' as const,
+        zIndex: 1,
+      })
+    }
+  }
+
+  // Parent nodes MUST appear before their children in the array for ReactFlow v11
+  return { nodes: [...outerPositioned, ...finalChildren], edges }
+}
 const NS_COL_X_START = 200
 const NS_COL_GAP = 120
-// The namespace hierarchy lays its rows out itself rather than via the zone
-// tier table, so it needs its own row metrics. Values match the grouped
-// canvas: node height plus a gap.
-const ROW_H = 150
-const ROW_START_Y = 60
 const NS_COL_MIN_W = 560        // one group node plus breathing room
 const NS_HEADER_H = 130         // vertical space reserved above a child row
+
+// Grid constants shared by the namespace hierarchy layout and the fallback grid.
+const ROW_START_Y = 60
+const ROW_H = 150
+const GROUP_NODE_WIDTH = 260
+const GROUP_NODE_HEIGHT = 92
 
 export function applyNamespaceHierarchyLayout(
   nodes: Node[],
@@ -428,150 +570,14 @@ function orphanScopedGroups(
  * Result: namespace boxes appear as compact, labelled areas instead of dozens of
  * individual nodes all spread across one very wide rank.
  */
-export function applyNamespaceGroupLayout(
-  nodes: Node[],
-  edges: Edge[],
-): { nodes: Node[]; edges: Edge[] } {
-  // ── 1. Identify namespace nodes ───────────────────────────────────────────
-  const nsNodes = nodes.filter((n) => n.data?.nodeType === 'namespace')
-
-  // No namespaces visible → fall back to flat layout
-  if (nsNodes.length === 0) {
-    return applyDagreLayout(nodes, edges)
+// clusterKey extracts the "ctx:<name>/" cluster prefix from an entity id, or ""
+// for the primary cluster. Mirrors the backend multi-cluster ID scheme so
+// namespaces are grouped per cluster, not merged by name across clusters.
+function clusterKey(id: string): string {
+  if (id.startsWith('ctx:')) {
+    const i = id.indexOf('/')
+    if (i >= 0) return id.slice(0, i + 1)
   }
-
-  const nsIdByName = new Map<string, string>()  // namespace name → node id
-  const nsIdSet = new Set(nsNodes.map((n) => n.id))
-  for (const ns of nsNodes) {
-    nsIdByName.set(String(ns.data?.label ?? ''), ns.id)
-  }
-
-  // ── 2. Sort nodes into namespace children vs top-level ────────────────────
-  const childrenByNs = new Map<string, Node[]>()
-  const topLevel: Node[] = []
-
-  for (const node of nodes) {
-    if (nsIdSet.has(node.id)) continue  // namespace node itself — handled separately
-
-    const ns = String((node.data?.metadata as Record<string, unknown>)?.namespace ?? '')
-    if (ns && nsIdByName.has(ns)) {
-      const nsId = nsIdByName.get(ns)!
-      const bucket = childrenByNs.get(nsId) ?? []
-      bucket.push(node)
-      childrenByNs.set(nsId, bucket)
-    } else {
-      topLevel.push(node)
-    }
-  }
-
-  // ── 3. Layout children within each namespace (compact LR dagre) ───────────
-  type InnerLayout = { relNodes: Node[]; w: number; h: number }
-  const innerLayouts = new Map<string, InnerLayout>()
-
-  for (const [nsId, children] of childrenByNs) {
-    if (children.length === 0) continue
-
-    const childSet = new Set(children.map((c) => c.id))
-    const innerEdges = edges.filter(
-      (e) => childSet.has(e.source) && childSet.has(e.target)
-    )
-
-    const ig = new dagre.graphlib.Graph({ multigraph: true })
-    ig.setDefaultEdgeLabel(() => ({}))
-    ig.setGraph({ rankdir: 'LR', ranksep: 40, nodesep: 16, marginx: 10, marginy: 10 })
-
-    for (const c of children) {
-      ig.setNode(c.id, { width: NODE_WIDTH, height: NODE_HEIGHT })
-    }
-    for (const e of innerEdges) {
-      ig.setEdge(e.source, e.target, {}, e.id)
-    }
-
-    dagre.layout(ig)
-
-    let maxX = 0
-    let maxY = 0
-    const relNodes = children.map((c) => {
-      const dp = ig.node(c.id)
-      const x = dp.x - NODE_WIDTH / 2
-      const y = dp.y - NODE_HEIGHT / 2
-      maxX = Math.max(maxX, x + NODE_WIDTH)
-      maxY = Math.max(maxY, y + NODE_HEIGHT)
-      // Position is relative — will be offset by NS_PAD after outer layout
-      return { ...c, position: { x: x + NS_PAD.left, y: y + NS_PAD.top } }
-    })
-
-    innerLayouts.set(nsId, {
-      relNodes,
-      w: Math.max(maxX + NS_PAD.left + NS_PAD.right, NS_MIN_W),
-      h: Math.max(maxY + NS_PAD.top + NS_PAD.bottom, NS_MIN_H),
-    })
-  }
-
-  // ── 4. Size namespace nodes to contain their children ─────────────────────
-  const sizedNsNodes = nsNodes.map((ns) => {
-    const inner = innerLayouts.get(ns.id)
-    const w = inner?.w ?? NS_MIN_W
-    const h = inner?.h ?? NS_MIN_H
-    return {
-      ...ns,
-      width: w,
-      height: h,
-      style: { ...(ns.style ?? {}), width: w, height: h },
-    }
-  })
-
-  // ── 5. Outer dagre: namespace boxes + top-level nodes ─────────────────────
-  const outerAll = [...topLevel, ...sizedNsNodes]
-  const outerIdSet = new Set(outerAll.map((n) => n.id))
-
-  // Only keep edges where both endpoints are outer-level (not inside a namespace)
-  const outerEdges = edges.filter(
-    (e) => outerIdSet.has(e.source) && outerIdSet.has(e.target)
-  )
-
-  const og = new dagre.graphlib.Graph({ multigraph: true })
-  og.setDefaultEdgeLabel(() => ({}))
-  og.setGraph({ rankdir: 'TB', ranksep: 60, nodesep: 30, marginx: 40, marginy: 40 })
-
-  for (const n of outerAll) {
-    og.setNode(n.id, {
-      width: n.width ?? NODE_WIDTH,
-      height: n.height ?? NODE_HEIGHT,
-    })
-  }
-  for (const e of outerEdges) {
-    og.setEdge(e.source, e.target, {}, e.id)
-  }
-
-  dagre.layout(og)
-
-  const outerPositioned = outerAll.map((n) => {
-    const dp = og.node(n.id)
-    return {
-      ...n,
-      position: {
-        x: dp.x - (n.width ?? NODE_WIDTH) / 2,
-        y: dp.y - (n.height ?? NODE_HEIGHT) / 2,
-      },
-    }
-  })
-
-  // ── 6. Attach children to parent namespace nodes ──────────────────────────
-  // Positions stay relative to namespace origin (set in step 3).
-  // parentNode + extent:'parent' tells ReactFlow to render them inside the ns box.
-  const finalChildren: Node[] = []
-  for (const [nsId, inner] of innerLayouts) {
-    for (const child of inner.relNodes) {
-      finalChildren.push({
-        ...child,
-        parentNode: nsId,
-        extent: 'parent' as const,
-        zIndex: 1,
-      })
-    }
-  }
-
-  // Parent nodes MUST appear before their children in the array for ReactFlow v11
-  return { nodes: [...outerPositioned, ...finalChildren], edges }
+  return ''
 }
+

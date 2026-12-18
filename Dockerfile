@@ -18,7 +18,7 @@ RUN go mod download
 COPY . .
 COPY --from=ui /src/frontend/out/ pkg/webui/dist/
 RUN CGO_ENABLED=0 go build -tags embed_full \
-      -ldflags "-s -w -X infracanvas/cmd/infracanvas/cmd.Version=${VERSION} -X infracanvas/cmd/infracanvas/cmd.GitCommit=${COMMIT}" \
+      -ldflags "-s -w -X github.com/bytestrix/InfraCanvas/cmd/infracanvas/cmd.Version=${VERSION} -X github.com/bytestrix/InfraCanvas/cmd/infracanvas/cmd.GitCommit=${COMMIT}" \
       -o /out/infracanvas ./cmd/infracanvas
 
 # ── Runtime ───────────────────────────────────────────────────────────────────

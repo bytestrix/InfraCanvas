@@ -2,8 +2,8 @@ package output_test
 
 import (
 	"fmt"
-	"infracanvas/internal/models"
-	"infracanvas/pkg/output"
+	"github.com/bytestrix/InfraCanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/pkg/output"
 	"time"
 )
 

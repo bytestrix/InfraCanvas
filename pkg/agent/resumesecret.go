@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"infracanvas/pkg/runstate"
+	"github.com/bytestrix/InfraCanvas/pkg/runstate"
 )
 
 // loadResumeSecret reads the locally persisted resume secret, or "" if none

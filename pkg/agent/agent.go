@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	"infracanvas/pkg/orchestrator"
+	"github.com/bytestrix/InfraCanvas/pkg/orchestrator"
 )
 
 // Agent represents the infrastructure discovery agent

@@ -1,7 +1,7 @@
 package output
 
 import (
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 
 	"gopkg.in/yaml.v3"
 )

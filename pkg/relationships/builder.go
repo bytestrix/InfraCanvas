@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"infracanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/internal/models"
 )
 
 // Builder implements relationship mapping between infrastructure entities

@@ -14,7 +14,7 @@ import (
 	"github.com/docker/docker/api/types/network"
 	"github.com/docker/docker/client"
 
-	"infracanvas/pkg/dockerhost"
+	"github.com/bytestrix/InfraCanvas/pkg/dockerhost"
 )
 
 // DockerExecutor handles actions on Docker containers. Works against Podman

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-	"infracanvas/pkg/runstate"
+	"github.com/bytestrix/InfraCanvas/pkg/runstate"
 )
 
 var (

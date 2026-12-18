@@ -21,10 +21,10 @@ import (
 	"github.com/gorilla/websocket"
 	"k8s.io/client-go/rest"
 
-	"infracanvas/internal/models"
-	"infracanvas/pkg/actions"
-	"infracanvas/pkg/orchestrator"
-	"infracanvas/pkg/output"
+	"github.com/bytestrix/InfraCanvas/internal/models"
+	"github.com/bytestrix/InfraCanvas/pkg/actions"
+	"github.com/bytestrix/InfraCanvas/pkg/orchestrator"
+	"github.com/bytestrix/InfraCanvas/pkg/output"
 )
 
 // WSConfig is the configuration for the WebSocket agent (infracanvas start).

@@ -1,7 +1,7 @@
 package main
 
 import (
-	"infracanvas/cmd/infracanvas/cmd"
+	"github.com/bytestrix/InfraCanvas/cmd/infracanvas/cmd"
 )
 
 func main() {

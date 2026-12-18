@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"infracanvas/pkg/actions"
+	"github.com/bytestrix/InfraCanvas/pkg/actions"
 )
 
 func TestMapFrontendActionTypeLXDContainerActions(t *testing.T) {
