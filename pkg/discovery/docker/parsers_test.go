@@ -16,10 +16,17 @@ import (
 func TestParseContainerMapsHealthPortsMountsAndRedactedEnvironment(t *testing.T) {
 	d := &Discovery{redactor: redactor.NewRedactor(true)}
 	containerSummary := containertypes.Summary{ID: "0123456789abcdef", Names: []string{"/api"}, Image: "example/api:v2", ImageID: "sha256:image", Status: "Up 5 minutes"}
+	networkSettings := &containertypes.NetworkSettings{
+		Networks: map[string]*networktypes.EndpointSettings{"store_default": {}},
+	}
+	networkSettings.Ports = nat.PortMap{
+		"8080/tcp":   []nat.PortBinding{{HostIP: "127.0.0.1", HostPort: "18080"}, {HostIP: "0.0.0.0", HostPort: "bad"}},
+		"broken/tcp": []nat.PortBinding{{HostPort: "1"}},
+	}
 	inspect := containertypes.InspectResponse{
 		ContainerJSONBase: &containertypes.ContainerJSONBase{Created: "2026-12-18T09:00:00Z", RestartCount: 3, State: &containertypes.State{Status: "running", StartedAt: "2026-12-18T09:01:00Z", FinishedAt: "0001-01-01T00:00:00Z", Health: &containertypes.Health{Status: "healthy"}}, HostConfig: &containertypes.HostConfig{NetworkMode: "store_default"}},
 		Config:            &containertypes.Config{Env: []string{"MODE=prod", "API_TOKEN=do-not-leak", "NO_EQUALS"}, Labels: map[string]string{"com.docker.compose.project": "store", "com.docker.compose.service": "api"}},
-		NetworkSettings:   &containertypes.NetworkSettings{NetworkSettingsBase: containertypes.NetworkSettingsBase{Ports: nat.PortMap{"8080/tcp": []nat.PortBinding{{HostIP: "127.0.0.1", HostPort: "18080"}, {HostIP: "0.0.0.0", HostPort: "bad"}}, "broken/tcp": []nat.PortBinding{{HostPort: "1"}}}}, Networks: map[string]*networktypes.EndpointSettings{"store_default": {}}},
+		NetworkSettings:   networkSettings,
 		Mounts:            []containertypes.MountPoint{{Type: "volume", Source: "db-data", Destination: "/var/lib/db", Mode: "rw"}},
 	}
 	got := d.parseContainer(containerSummary, inspect)

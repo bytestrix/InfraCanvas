@@ -307,7 +307,7 @@ func TestWSCollectAndFormatGraph(t *testing.T) {
 	if snap == nil || graph == nil {
 		t.Fatalf("nil result: snap=%v graph=%v", snap, graph)
 	}
-	if graph.Stats.CollectionScope != nil && len(graph.Stats.CollectionScope) != 0 {
+	if len(graph.Stats.CollectionScope) != 0 {
 		t.Fatalf("unexpected scope in empty graph: %#v", graph.Stats.CollectionScope)
 	}
 }

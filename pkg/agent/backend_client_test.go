@@ -117,7 +117,7 @@ func TestBackendClientReceiveCommandsStopsOnContext(t *testing.T) {
 		if ok {
 			// A second poll may have started before cancellation; wait for close.
 			select {
-			case _, ok = <-commands:
+			case <-commands:
 			case <-time.After(3 * time.Second):
 				t.Fatal("command channel did not close after context cancellation")
 			}
