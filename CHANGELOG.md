@@ -7,6 +7,17 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [0.21.1] - 2026-12-20
+
+### Fixed
+- Restored the responsive app-shell and Machines / Clusters page CSS that was accidentally dropped during the 0.21.0 frontend sync. On desktop the sidebar is back in its fixed left column, with no stray mobile hamburger and no clipped bottom status bar.
+- **Canvas Map view**: switching from the default radial Topology to Map no longer expands every resource into an overlapping pile. Map opens with grouped cards fitted to the viewport, then enables zoom-driven expansion after the initial fit settles. Non-Kubernetes hosts continue to fall back to the grouped Map automatically.
+
+### Changed
+- README screenshots and `docs/demo.gif` refreshed for the new Canvas topology default.
+
+---
+
 ## [0.21.0] - 2026-12-20
 
 ### Added

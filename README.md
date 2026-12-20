@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="https://demo.infracanvas.app/?token=demo"><img src="docs/screenshots/canvas-view.png" alt="InfraCanvas canvas: a host with its Kubernetes cluster, Docker runtime, containers, networks, volumes and systemd services drawn as connected nodes" width="100%"></a>
+  <a href="https://demo.infracanvas.app/?token=demo"><img src="docs/screenshots/canvas-view.png" alt="InfraCanvas Canvas showing a Kubernetes cluster as a radial topology with a central cluster hub branching to resource groups, resource-type hubs and individual resources" width="100%"></a>
 </p>
 
 You SSH into a box and run `docker ps`, `kubectl get pods`, `ss -tlnp`, `systemctl list-units`, `df -h`, and you still have to piece together what talks to what. InfraCanvas is one Go binary that does that discovery for you and draws it as a graph in your browser. It refreshes every 30 seconds. From any node you can open a shell, tail logs, restart, scale or kill.
@@ -67,7 +67,7 @@ Leave off `--private` and the installer opens a Cloudflare quick-tunnel and prin
 | **LXD / Incus** | containers with status, memory and network |
 | **Plain VMs** | systemd services, PM2 apps and listening processes, with `CONNECTS_TO` edges built from `/proc/net/tcp` (e.g. `next-server → postgres :5432`) |
 
-Nodes are green, amber or red from real state: container status and health checks, pod phase, ready replicas, zombie processes, and host CPU, memory and disk thresholds. The canvas starts at the host; click a group to drill into it, so a cluster with hundreds of pods doesn't land on screen all at once.
+Nodes are green, amber or red from real state: container status and health checks, pod phase, ready replicas, zombie processes, and host CPU, memory and disk thresholds. Kubernetes clusters open on a radial topology: cluster root, resource groups, type hubs and individual resources. Click any hub to list its resources, or switch to the namespace Map with the Topology / Map toggle. Non-Kubernetes hosts open on the grouped map instead, so a large host still starts at a readable level of detail.
 
 **From any node:** shell into a container, pod or the host; tail logs from containers, pods or systemd units; restart, stop, start, scale, rolling-restart, change an image, or kill a process. `--read-only` turns all of that off for demos and status screens.
 

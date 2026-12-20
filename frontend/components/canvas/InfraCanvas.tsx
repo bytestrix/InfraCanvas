@@ -179,7 +179,14 @@ type TopoSelection = { kind: 'all' } | { kind: 'group'; key: string } | { kind: 
 
 function ZoomWatcher({ onZoomChange }: { onZoomChange: (zoom: number) => void }) {
   const { zoom } = useViewport()
+  const reportedInitialZoom = useRef(false)
   useEffect(() => {
+    // Ignore the zoom value at mount (after the map's initial fitView); only
+    // user-driven zoom changes should trigger automatic node expansion.
+    if (!reportedInitialZoom.current) {
+      reportedInitialZoom.current = true
+      return
+    }
     onZoomChange(zoom)
   }, [zoom, onZoomChange])
   return null
@@ -244,9 +251,12 @@ export default function InfraCanvas({ vm, clusterName, onBack }: InfraCanvasProp
   const [searchFocused, setSearchFocused] = useState(false)
 
   const rfRef = useRef<ReactFlowInstance | null>(null)
-  // Fit once when the first graph arrives. The `fitView` prop would re-fit on
-  // every snapshot/diff (~15s), yanking the user's zoom and pan around.
-  const hadSnapshotRef = useRef(false)
+  // Map view only: enable zoom-driven expansion after the initial fitView has
+  // settled, otherwise React Flow's default zoom=1 immediately expands every
+  // node into a crowded pile before the map is ever fitted to the viewport.
+  const [mapReady, setMapReady] = useState(false)
+  const [rfReady, setRfReady] = useState(false)
+  const pendingMapFitRef = useRef(false)
 
   const selectedNode = useMemo(() => {
     if (!selectedNodeId || !vm.graph) return null
@@ -337,6 +347,23 @@ export default function InfraCanvas({ vm, clusterName, onBack }: InfraCanvasProp
     setShowLogs(false)
     setShowTerminal(false)
   }, [])
+
+  // Entering the Map view (toggle or initial non-Kubernetes fallback) always
+  // starts from the grouped-card layout and defers zoom-driven expansion
+  // until the dedicated fit below has run against the mounted viewport.
+  useEffect(() => {
+    if (effectiveCanvasView !== 'map') {
+      rfRef.current = null
+      pendingMapFitRef.current = false
+      setRfReady(false)
+      setMapReady(false)
+      return
+    }
+    setMapReady(false)
+    setZoomExpanded(false)
+    setExpandedNodeIds(new Set())
+    pendingMapFitRef.current = true
+  }, [effectiveCanvasView])
 
   // Keep the expanded set in sync with zoom. Collapsed shows grouped cards;
   // expanded reveals every individual node. Off returns to manual "••" expansion.
@@ -547,14 +574,23 @@ export default function InfraCanvas({ vm, clusterName, onBack }: InfraCanvasProp
 
     setNodes(withPickers)
     setEdges(le)
+  }, [vm.graph, activeFilters, viewMode, expandedGroups, expandedNodeIds, revealedCategories, revealedTypes, effectiveCanvasView])
 
-    if (!hadSnapshotRef.current && flowNodes.length > 0) {
-      hadSnapshotRef.current = true
-      setTimeout(() => {
-        rfRef.current?.fitView({ padding: 0.15, duration: 300 })
-      }, 400)
-    }
-  }, [vm.graph, activeFilters, viewMode, expandedGroups, expandedNodeIds, revealedCategories, revealedTypes])
+  // Fit the Map once after its grouped layout has rendered and React Flow has
+  // mounted. ZoomWatcher stays unmounted until this settles so its initial
+  // zoom reading cannot trigger auto-expansion. Re-running layout (e.g. a new
+  // snapshot) cancels and reschedules this before the pending fit fires.
+  useEffect(() => {
+    if (effectiveCanvasView !== 'map' || !pendingMapFitRef.current) return
+    if (!rfReady || !rfRef.current || nodes.length === 0) return
+    const timer = setTimeout(() => {
+      if (effectiveCanvasView !== 'map' || !pendingMapFitRef.current || !rfRef.current) return
+      pendingMapFitRef.current = false
+      rfRef.current.fitView({ padding: 0.15, duration: 0 })
+      setMapReady(true)
+    }, 120)
+    return () => clearTimeout(timer)
+  }, [effectiveCanvasView, nodes, rfReady])
 
   // ── Re-apply spotlight without re-running layout ───────────────────────────
   useEffect(() => {
@@ -1117,12 +1153,12 @@ export default function InfraCanvas({ vm, clusterName, onBack }: InfraCanvasProp
             onNodeClick={handleNodeClick}
             onPaneClick={handlePaneClick}
             nodeTypes={nodeTypes}
-            onInit={(instance) => { rfRef.current = instance }}
+            onInit={(instance) => { rfRef.current = instance; setRfReady(true) }}
             minZoom={0.04}
             maxZoom={2.5}
             proOptions={{ hideAttribution: true }}
           >
-            <ZoomWatcher onZoomChange={handleZoomChange} />
+            {mapReady && <ZoomWatcher onZoomChange={handleZoomChange} />}
             <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="rgba(255,255,255,0.04)" />
             <Controls style={{ bottom: 80, left: 16 }} showInteractive={false} />
             <MiniMap
