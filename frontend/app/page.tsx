@@ -887,7 +887,7 @@ function MainContent({ vm, vmKey, view, onSwitchToCanvas, clusterSession, onRemo
     return (
       <div style={{ flex:1, position:'relative', height:'100%', overflow:'hidden' }}>
         {notice}
-        <InfraCanvas vm={vm} />
+        <InfraCanvas vm={vm} clusterName={clusterSession?.hostname ?? null} />
       </div>
     )
   }

@@ -581,3 +581,115 @@ function clusterKey(id: string): string {
   return ''
 }
 
+// ─── Solar system / radial layout ───────────────────────────────────────────
+//
+// Positions the cluster/host at the centre, namespaces in an orbit around it,
+// and each namespace's children in a smaller orbit around their namespace.
+// Gives a "solar system" view where the hierarchy is obvious even zoomed out:
+// the sun (cluster) at the middle, planets (namespaces) around it, moons
+// (workloads/pods) around their planet.
+//
+// Returns nodes positioned absolutely in concentric circles; edges stay
+// connected between parent and child at every zoom level.
+
+const SOLAR_ROOT_R = 220
+const SOLAR_NS_ORBIT_R = 300
+const SOLAR_CHILD_ORBIT_R = 130
+const SOLAR_REST_ORBIT_R = 520
+
+function solarNodeData(n: Node): { namespace?: string; nodeType?: string; metadata?: Record<string, unknown> } {
+  return (n.data as { namespace?: string; metadata?: Record<string, unknown>; nodeType?: string } ?? {}) as { namespace?: string; metadata?: Record<string, unknown>; nodeType?: string }
+}
+
+export function applySolarSystemLayout(
+  nodes: Node[],
+  edges: Edge[],
+): { nodes: Node[]; edges: Edge[] } {
+  const nsNodes = nodes.filter((n) => n.data?.nodeType === 'namespace')
+  const nsIdSet = new Set(nsNodes.map((n) => n.id))
+  const nsNames = new Set(nsNodes.map((n) => String(n.data?.label ?? '')))
+
+  if (nsNodes.length === 0) {
+    const flat = applyDagreLayout(nodes, edges)
+    return { nodes: flat.nodes, edges: flat.edges }
+  }
+
+  const rootNodes = nodes.filter((n) => {
+    const t = n.data?.nodeType
+    return t === 'cluster' || t === 'host'
+  })
+
+  const out: Node[] = []
+
+  if (rootNodes.length === 1) {
+    out.push({ ...rootNodes[0], position: { x: 0, y: 0 } })
+  } else if (rootNodes.length > 1) {
+    rootNodes.forEach((root, i) => {
+      const angle = (i / rootNodes.length) * 2 * Math.PI
+      out.push({
+        ...root,
+        position: { x: Math.cos(angle) * SOLAR_ROOT_R, y: Math.sin(angle) * SOLAR_ROOT_R },
+      })
+    })
+  }
+
+  const rootPos = rootNodes.length > 0 ? rootNodes[0].position : { x: 0, y: 0 }
+
+  const nsOrder = [...nsNodes].sort((a, b) =>
+    String(a.data?.label ?? '').localeCompare(String(b.data?.label ?? ''))
+  )
+
+  nsOrder.forEach((ns, i) => {
+    const angle = (i / nsOrder.length) * 2 * Math.PI
+    const nx = rootPos.x + Math.cos(angle) * SOLAR_NS_ORBIT_R
+    const ny = rootPos.y + Math.sin(angle) * SOLAR_NS_ORBIT_R
+
+    out.push({ ...ns, position: { x: nx, y: ny } })
+
+    const nsName = String(ns.data?.label ?? '')
+    const children = nodes.filter((n) => {
+      if (nsIdSet.has(n.id) || n.id === ns.id) return false
+      const d = solarNodeData(n)
+      const fromGroup = typeof d?.namespace === 'string' ? d.namespace : ''
+      const fromMeta =
+        typeof d?.metadata?.namespace === 'string' ? String(d.metadata.namespace) : ''
+      return (fromGroup || fromMeta) === nsName
+    })
+
+    children.forEach((child, j) => {
+      const cAngle = (j / Math.max(children.length, 1)) * 2 * Math.PI
+      out.push({
+        ...child,
+        position: {
+          x: nx + Math.cos(cAngle) * SOLAR_CHILD_ORBIT_R,
+          y: ny + Math.sin(cAngle) * SOLAR_CHILD_ORBIT_R,
+        },
+      })
+    })
+  })
+
+  const rest = nodes.filter((n) => {
+    if (nsIdSet.has(n.id)) return false
+    if (rootNodes.some((r) => r.id === n.id)) return false
+    const d = solarNodeData(n)
+    const ns = typeof d?.namespace === 'string' ? d.namespace :
+      typeof d?.metadata?.namespace === 'string' ? String(d.metadata.namespace) : ''
+    return !ns || !nsNames.has(ns)
+  })
+
+  if (rest.length > 0) {
+    rest.forEach((node, i) => {
+      const angle = (i / rest.length) * 2 * Math.PI
+      out.push({
+        ...node,
+        position: {
+          x: rootPos.x + Math.cos(angle) * SOLAR_REST_ORBIT_R,
+          y: rootPos.y + Math.sin(angle) * SOLAR_REST_ORBIT_R,
+        },
+      })
+    })
+  }
+
+  return { nodes: out, edges }
+}
+

@@ -7,6 +7,16 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [0.21.0] - 2026-12-20
+
+### Added
+- **Canvas now opens on the radial Kubernetes topology** used on Cluster Overview: cluster root → resource groups → type hubs → resource leaves, with click-through group drawers, node details, logs and terminal. Use the new Topology / Map toggle in the Canvas toolbar to switch to the resource map; non-Kubernetes hosts (e.g. Docker-only) stay on the Map automatically.
+
+### Changed
+- **Map Canvas layout** now uses a solar-system arrangement: the host/cluster sits at the centre, namespaces orbit it, and their workloads/pods orbit their namespace, making the hierarchy legible at every zoom level.
+
+---
+
 ## [0.19.3] - 2026-08-15
 
 ### Fixed

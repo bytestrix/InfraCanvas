@@ -192,3 +192,204 @@ html, body {
 @media (max-width: 480px) {
   .auth-card { padding: 24px 20px !important; }
 }
+
+
+/* ─── Kubernetes Overview topology ───────────────────────────────────────────
+   Cluster Overview renders a radial Kubernetes graph (root → groups → type
+   hubs → resource leaves). Like the Canvas it is always dark so it reads the
+   same in light and dark app themes. All overrides are scoped to `.k8s-topo`. */
+.k8s-topo {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 560px at 50% 46%, rgba(26, 40, 68, 0.48) 0%, rgba(7, 9, 15, 0) 70%),
+    #07090f;
+  color: #e2e8f0;
+  color-scheme: dark;
+}
+.k8s-topo .react-flow {
+  background: transparent !important;
+}
+.k8s-topo .react-flow__pane {
+  cursor: grab;
+}
+.k8s-topo .react-flow__pane.dragging {
+  cursor: grabbing;
+}
+.k8s-topo .react-flow__background,
+[data-theme="light"] .k8s-topo .react-flow__background,
+[data-theme="dark"] .k8s-topo .react-flow__background,
+:root .k8s-topo .react-flow__background {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+.k8s-topo .react-flow__background pattern circle,
+[data-theme="light"] .k8s-topo .react-flow__background pattern circle,
+[data-theme="dark"] .k8s-topo .react-flow__background pattern circle,
+:root .k8s-topo .react-flow__background pattern circle {
+  fill: rgba(255, 255, 255, 0.07) !important;
+}
+.k8s-topo .react-flow__node,
+[data-theme="light"] .k8s-topo .react-flow__node,
+[data-theme="dark"] .k8s-topo .react-flow__node {
+  width: auto !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: inherit !important;
+  font-size: inherit !important;
+  outline: none !important;
+}
+.k8s-topo .react-flow__node:hover {
+  z-index: 1000 !important;
+}
+.k8s-topo .react-flow__node > div {
+  outline: none !important;
+}
+.k8s-topo .react-flow__handle {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  border: none !important;
+  background: transparent !important;
+}
+.k8s-topo .react-flow__edge {
+  pointer-events: none;
+}
+.k8s-topo .react-flow__edges {
+  overflow: visible;
+}
+.k8s-topo .react-flow__attribution {
+  display: none !important;
+}
+
+/* Constant on-screen label/badge scale: `--k8s-inv` is the quantised inverse
+   zoom written by ZoomSync so labels stay readable at every zoom level. */
+.k8s-topo .k8s-topo-label,
+.k8s-topo .k8s-topo-badge {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Hub labels carry the title, count pill and (when zoomed in) status line.
+   At the fitted far zoom they collapse to a single compact row so adjacent
+   hubs around the ring never overlap. */
+.k8s-topo .k8s-topo-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(8, 11, 18, 0.93);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  white-space: nowrap;
+}
+.k8s-topo .k8s-topo-label.is-leaf {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(9, 11, 17, 0.9);
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.k8s-topo .k8s-topo-label-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.k8s-topo .k8s-topo-label-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #F1F5F9;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k8s-topo .k8s-topo-label.is-leaf .k8s-topo-label-title {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #E2E8F0;
+  max-width: 200px;
+}
+.k8s-topo .k8s-topo-label-sub {
+  font-size: 10px;
+  color: #94A3B8;
+  line-height: 1.25;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k8s-topo .k8s-topo-label-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #0b101b;
+  border: 1px solid;
+  color: #F1F5F9;
+  font-family: var(--font-geist-mono, "Geist Mono", ui-monospace, monospace);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+.k8s-topo .k8s-topo-label-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.k8s-topo[data-zoom="far"] .k8s-topo-label.is-hub {
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+.k8s-topo[data-zoom="far"] .k8s-topo-label.is-hub .k8s-topo-label-title {
+  font-size: 10.5px;
+}
+.k8s-topo[data-zoom="far"] .k8s-topo-label.is-hub .k8s-topo-label-sub {
+  display: none;
+}
+.k8s-topo[data-zoom="far"] .k8s-topo-label.is-hub .k8s-topo-label-count {
+  padding: 0 4px;
+  font-size: 9px;
+}
+
+/* Resource leaf labels appear only for the hovered or selected leaf (and via
+   the tooltip); showing every leaf name at once would collide at any zoom. */
+.k8s-topo .k8s-topo-label.is-leaf {
+  display: none !important;
+}
+.k8s-topo .k8s-topo-node.is-leaf:hover .k8s-topo-label.is-leaf,
+.k8s-topo .k8s-topo-node.is-leaf.is-active .k8s-topo-label.is-leaf {
+  display: flex !important;
+}
+.k8s-topo .k8s-topo-node.is-leaf.is-active .k8s-topo-label.is-leaf,
+.k8s-topo .k8s-topo-node.is-leaf:hover .k8s-topo-label.is-leaf {
+  background: rgba(12, 16, 26, 0.98) !important;
+  border-color: rgba(192, 132, 252, 0.55) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6) !important;
+  z-index: 30;
+}
+
+.k8s-topo button:hover {
+  color: #f1f5f9 !important;
+  background: rgba(255, 255, 255, 0.07) !important;
+}
+.k8s-topo button:active {
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k8s-topo * {
+    transition: none !important;
+  }
+}

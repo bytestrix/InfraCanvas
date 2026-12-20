@@ -23,7 +23,8 @@ import {
   type GraphEdge,
   getNodeColor,
 } from '@/types'
-import { applyNamespaceHierarchyLayout } from '@/lib/layout'
+import { applySolarSystemLayout } from '@/lib/layout'
+import { computeK8sTopology } from '@/lib/k8sTopology'
 import { sendCommand } from '@/lib/wsManager'
 import {
   buildGroupedGraph,
@@ -41,6 +42,7 @@ import NodePickerMenu from './NodePickerMenu'
 import NodeDetailPanel from './NodeDetailPanel'
 import LogsPanel from './LogsPanel'
 import TerminalPanel from './TerminalPanel'
+import K8sTopologyGraph from './K8sTopologyGraph'
 import {
   ArrowLeft,
   RefreshCw,
@@ -168,8 +170,12 @@ const nodeTypes: NodeTypes = {
 
 interface InfraCanvasProps {
   vm: VMState
+  // Cluster display name for the Kubernetes root hub subtitle on cluster views.
+  clusterName?: string | null
   onBack?: () => void
 }
+
+type TopoSelection = { kind: 'all' } | { kind: 'group'; key: string } | { kind: 'type'; key: string }
 
 function ZoomWatcher({ onZoomChange }: { onZoomChange: (zoom: number) => void }) {
   const { zoom } = useViewport()
@@ -179,10 +185,14 @@ function ZoomWatcher({ onZoomChange }: { onZoomChange: (zoom: number) => void })
   return null
 }
 
-export default function InfraCanvas({ vm, onBack }: InfraCanvasProps) {
+export default function InfraCanvas({ vm, clusterName, onBack }: InfraCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState([])
   const [edges, setEdges, onEdgesChange] = useEdgesState([])
 
+  // Canvas defaults to the radial Kubernetes topology (same view as Cluster
+  // Overview); the resource map / network graph remains available via toggle.
+  const [canvasView, setCanvasView] = useState<'topology' | 'map'>('topology')
+  const [topoSelection, setTopoSelection] = useState<TopoSelection | null>(null)
   const [viewMode, setViewMode] = useState<'grouped' | 'flat'>('grouped')
   // Toolbar chips (Kubernetes / Docker / Host / ...) — unchanged, existing
   // behaviour: toggling one on immediately shows every type in that category.
@@ -242,6 +252,91 @@ export default function InfraCanvas({ vm, onBack }: InfraCanvasProps) {
     if (!selectedNodeId || !vm.graph) return null
     return vm.graph.nodes.find((n) => n.id === selectedNodeId) ?? null
   }, [selectedNodeId, vm.graph])
+
+  const k8sTopology = useMemo(
+    () => (vm.graph ? computeK8sTopology(vm.graph.nodes, clusterName) : null),
+    [vm.graph, clusterName],
+  )
+  const topologyAvailable = !!k8sTopology && k8sTopology.stats.resourceCount > 0
+  // Non-Kubernetes graphs (e.g. Docker-only hosts) have nothing to draw in the
+  // K8s topology, so fall back to the map Canvas automatically.
+  const effectiveCanvasView = canvasView === 'topology' && topologyAvailable ? 'topology' : 'map'
+
+  const topoGroupInfo = useMemo((): GroupInfo | null => {
+    if (!topoSelection || !k8sTopology) return null
+    let resources: GraphNode[] = []
+    let label = ''
+    let type = 'cluster'
+    let key = ''
+    if (topoSelection.kind === 'all') {
+      resources = k8sTopology.types.flatMap((t) => t.resources)
+      label = 'All resources'
+      type = 'cluster'
+      key = 'all'
+    } else if (topoSelection.kind === 'group') {
+      const g = k8sTopology.groups.find((x) => x.key === topoSelection.key)
+      if (!g) return null
+      resources = g.resources
+      label = g.label
+      type = g.iconType
+      key = `group:${g.key}`
+    } else {
+      const t = k8sTopology.types.find((x) => x.key === topoSelection.key)
+      if (!t) return null
+      resources = t.resources
+      label = t.label
+      type = t.iconType
+      key = `type:${t.key}`
+    }
+    const hc = { healthy: 0, degraded: 0, unhealthy: 0, unknown: 0 }
+    for (const n of resources) {
+      if (n.health === 'healthy') hc.healthy++
+      else if (n.health === 'degraded') hc.degraded++
+      else if (n.health === 'unhealthy') hc.unhealthy++
+      else hc.unknown++
+    }
+    return {
+      id: `topo:${key}`,
+      key: `topo:${key}`,
+      type,
+      label,
+      count: resources.length,
+      healthCounts: hc,
+      nodes: resources,
+      namespace: '',
+    }
+  }, [topoSelection, k8sTopology])
+
+  const handleTopoSelection = useCallback((sel: TopoSelection) => {
+    setTopoSelection(sel)
+    setSelectedNodeId(null)
+    setDrawerGroup(null)
+    setShowLogs(false)
+    setShowTerminal(false)
+  }, [])
+
+  const handleTopoResource = useCallback((id: string) => {
+    setSelectedNodeId(id)
+    setShowLogs(false)
+    setShowTerminal(false)
+  }, [])
+
+  const closeTopoDrawer = useCallback(() => {
+    setTopoSelection(null)
+    setSelectedNodeId(null)
+    setShowLogs(false)
+    setShowTerminal(false)
+  }, [])
+
+  const switchCanvasView = useCallback((mode: 'topology' | 'map') => {
+    setCanvasView(mode)
+    setTopoSelection(null)
+    setDrawerGroup(null)
+    setPickerFor(null)
+    setSelectedNodeId(null)
+    setShowLogs(false)
+    setShowTerminal(false)
+  }, [])
 
   // Keep the expanded set in sync with zoom. Collapsed shows grouped cards;
   // expanded reveals every individual node. Off returns to manual "••" expansion.
@@ -410,7 +505,7 @@ export default function InfraCanvas({ vm, onBack }: InfraCanvasProps) {
     // Lay the grouped graph out as namespace hierarchy. Each namespace gets a
     // column with its scoped child groups stacked under the header; scoped
     // group cards carry their namespace in data.namespace so they nest.
-    const laid = applyNamespaceHierarchyLayout(flowNodes, flowEdges)
+    const laid = applySolarSystemLayout(flowNodes, flowEdges)
     ln = laid.nodes
     le = laid.edges
 
@@ -583,6 +678,14 @@ export default function InfraCanvas({ vm, onBack }: InfraCanvasProps) {
   function handleSelectSearchResult(nodeId: string) {
     setSearchQuery('')
     setSearchFocused(false)
+    if (effectiveCanvasView === 'topology') {
+      setTopoSelection(null)
+      setDrawerGroup(null)
+      setSelectedNodeId(nodeId)
+      setShowLogs(false)
+      setShowTerminal(false)
+      return
+    }
     if (rfRef.current) {
       const rfNode = rfRef.current.getNode(nodeId)
       if (rfNode) {
@@ -718,10 +821,36 @@ export default function InfraCanvas({ vm, onBack }: InfraCanvasProps) {
           </>
         )}
 
+        {topologyAvailable && (
+          <>
+            <div style={DIVIDER} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 2, background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 8, padding: 2 }}>
+              {(['topology', 'map'] as const).map((mode) => {
+                const active = effectiveCanvasView === mode
+                return (
+                  <button key={mode} type="button" onClick={() => switchCanvasView(mode)}
+                    title={mode === 'topology' ? 'Kubernetes topology view' : 'Resource map view'}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 4,
+                      padding: '4px 9px', borderRadius: 6, border: 'none', cursor: 'pointer',
+                      fontSize: 11, fontWeight: active ? 600 : 400,
+                      background: active ? 'var(--line)' : 'transparent',
+                      color: active ? 'var(--ink)' : 'var(--ink3)',
+                      transition: 'all 0.15s',
+                    }}>
+                    {mode === 'topology' ? <GitBranch size={11} /> : <Network size={11} />}
+                    {mode === 'topology' ? 'Topology' : 'Map'}
+                  </button>
+                )
+              })}
+            </div>
+          </>
+        )}
+
         <div style={{ flex: 1 }} />
 
         {/* Spotlight hint */}
-        {spotlightKey && (
+        {effectiveCanvasView === 'map' && spotlightKey && (
           <span style={{ fontSize: 10, color: '#f59e0b', display: 'flex', alignItems: 'center', gap: 5 }}>
             <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#f59e0b', display: 'inline-block' }} />
             Spotlight: {FILTER_GROUPS[spotlightKey].label}
@@ -782,6 +911,8 @@ export default function InfraCanvas({ vm, onBack }: InfraCanvasProps) {
           )}
         </div>
 
+        {effectiveCanvasView === 'map' && (
+          <>
         <div style={DIVIDER} />
 
         {/* View mode toggle */}
@@ -868,6 +999,8 @@ export default function InfraCanvas({ vm, onBack }: InfraCanvasProps) {
             )
           })}
         </div>
+          </>
+        )}
 
         <div style={DIVIDER} />
 
@@ -914,7 +1047,7 @@ export default function InfraCanvas({ vm, onBack }: InfraCanvasProps) {
       </div>
 
       {/* ── Critical alert banner ─────────────────────────────────── */}
-      {criticalGroups.length > 0 && (
+      {effectiveCanvasView === 'map' && criticalGroups.length > 0 && (
         <div style={{
           flexShrink: 0,
           background: 'rgba(248,113,113,0.07)',
@@ -957,6 +1090,17 @@ export default function InfraCanvas({ vm, onBack }: InfraCanvasProps) {
               <p style={{ fontSize: 13, color: 'var(--ink3)' }}>Loading infrastructure graph…</p>
             </div>
           </div>
+        ) : effectiveCanvasView === 'topology' ? (
+          <div style={{ position: 'absolute', inset: 0 }}>
+            <K8sTopologyGraph
+              graph={vm.graph}
+              clusterName={clusterName}
+              onSelectType={(typeKey) => handleTopoSelection({ kind: 'type', key: typeKey })}
+              onSelectGroup={(groupKey) => handleTopoSelection({ kind: 'group', key: groupKey })}
+              onSelectAll={() => handleTopoSelection({ kind: 'all' })}
+              onSelectResource={handleTopoResource}
+            />
+          </div>
         ) : nodes.length === 0 ? (
           <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <div style={{ textAlign: 'center' }}>
@@ -990,6 +1134,15 @@ export default function InfraCanvas({ vm, onBack }: InfraCanvasProps) {
               style={{ bottom: 16, right: 16, width: 160, height: 100 }}
             />
           </ReactFlow>
+        )}
+
+        {effectiveCanvasView === 'topology' && topoGroupInfo && !selectedNode && (
+          <GroupDrawer
+            group={topoGroupInfo}
+            vmCode={vm.code}
+            onClose={closeTopoDrawer}
+            onSelectNode={(id) => { setSelectedNodeId(id); setShowLogs(false); setShowTerminal(false) }}
+          />
         )}
 
         {drawerGroup && (
@@ -1114,7 +1267,12 @@ export default function InfraCanvas({ vm, onBack }: InfraCanvasProps) {
         padding: '0 14px', height: 24, background: 'var(--bg)', borderTop: '1px solid var(--line)',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          {viewMode === 'grouped' && groupsMap.size > 0 && (
+          {effectiveCanvasView === 'topology' && k8sTopology && (
+            <span style={{ fontSize: 10, color: 'var(--ink4)' }}>
+              {k8sTopology.stats.resourceCount} resources · {k8sTopology.stats.typeCount} types · click a hub to list resources
+            </span>
+          )}
+          {effectiveCanvasView === 'map' && viewMode === 'grouped' && groupsMap.size > 0 && (
             <span style={{ fontSize: 10, color: 'var(--ink4)' }}>
               {groupsMap.size} groups · click card to drill down · right-click filter to hide
             </span>
