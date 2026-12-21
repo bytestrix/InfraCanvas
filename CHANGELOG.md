@@ -7,6 +7,18 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [0.21.2] - 2026-12-21
+
+### Fixed
+- **Terminal typing latency and duplicate output**: the WebSocket manager no longer tears down a socket that is still connecting when `connectVM` is called again, and ignores open, message, error, and close events from sockets that have already been replaced. Each keystroke now echoes once with no delayed or repeated output.
+- **Topology resource labels**: leaf labels now appear when zoomed in (zoom 0.95 and above). The layout reserves collision-free space for group hub labels at the near zoom level, places leaves in slots that clear existing nodes and labels, and hides any leaf label that would overlap at tight zoom levels.
+- **Kubernetes topology light mode**: the topology canvas, panels, tooltips, labels, node cores, selection ring, and controls now follow the app theme through CSS custom properties instead of hardcoded dark colors.
+
+### Added
+- Dedicated icon shapes for image and network resource types in the canvas icon set.
+
+---
+
 ## [0.21.1] - 2026-12-20
 
 ### Fixed

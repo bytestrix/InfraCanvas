@@ -300,7 +300,7 @@ function TopoNodeImpl({ id, data }: NodeProps<K8sTopoNodeData>) {
           inset: isLeaf ? -5 : isRoot ? -11 : isGroup ? -8 : -6,
           borderRadius: '50%',
           border: `2px solid ${
-            active ? '#c084fc' : hovered ? accent : related ? `${accent}cc` : 'transparent'
+            active ? 'var(--k8s-selected)' : hovered ? accent : related ? `${accent}cc` : 'transparent'
           }`,
           opacity: active || hovered || related ? 1 : 0,
           boxShadow: active
@@ -337,9 +337,9 @@ function TopoNodeImpl({ id, data }: NodeProps<K8sTopoNodeData>) {
             position: 'absolute',
             inset: 0,
             borderRadius: '50%',
-            background: `radial-gradient(circle at 35% 30%, ${accent}, ${accent}aa 55%, #0a0d14 100%)`,
+            background: `radial-gradient(circle at 35% 30%, ${accent}, ${accent}aa 55%, var(--k8s-node-core) 100%)`,
             border: `1.5px solid ${health === 'healthy' ? `${accent}dd` : healthColor}`,
-            boxShadow: active || hovered ? `0 0 12px ${accent}aa` : '0 1px 3px rgba(0,0,0,0.5)',
+            boxShadow: active || hovered ? `0 0 12px ${accent}aa` : 'var(--k8s-node-shadow)',
             transition: 'box-shadow 150ms ease, border-color 150ms ease',
             zIndex: 3,
           }}
@@ -377,9 +377,9 @@ function TopoNodeImpl({ id, data }: NodeProps<K8sTopoNodeData>) {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: `radial-gradient(circle at 35% 28%, ${accent}48, rgba(8,11,18,0.98) 68%)`,
-              border: `${isRoot ? 2.4 : 2}px solid ${active ? '#d8b4fe' : accent}`,
-              boxShadow: `0 0 0 3px ${accent}2a, 0 0 ${hovered || active ? 28 : 18}px ${accent}77, inset 0 2px 4px rgba(255,255,255,0.12)`,
+              background: `radial-gradient(circle at 35% 28%, ${accent}48, var(--k8s-hub-core) 68%)`,
+              border: `${isRoot ? 2.4 : 2}px solid ${active ? 'var(--k8s-selected-border)' : accent}`,
+              boxShadow: `0 0 0 3px ${accent}2a, 0 0 ${hovered || active ? 28 : 18}px ${accent}77, inset 0 2px 4px var(--k8s-hub-inset)`,
               transition: 'border-color 150ms ease, box-shadow 150ms ease',
               zIndex: 3,
             }}
@@ -513,7 +513,7 @@ function TopoControls() {
     border: 'none',
     borderRadius: 8,
     background: 'transparent',
-    color: '#94a3b8',
+    color: 'var(--k8s-text-soft)',
     fontSize: 11,
     cursor: 'pointer',
   }
@@ -529,9 +529,9 @@ function TopoControls() {
         gap: 2,
         padding: 4,
         borderRadius: 12,
-        background: 'rgba(11, 14, 22, 0.92)',
-        border: '1px solid rgba(255,255,255,0.09)',
-        boxShadow: '0 12px 32px rgba(0,0,0,0.55)',
+        background: 'var(--k8s-panel-bg)',
+        border: '1px solid var(--k8s-panel-border)',
+        boxShadow: 'var(--k8s-panel-shadow)',
         backdropFilter: 'blur(10px)',
       }}
     >
@@ -544,7 +544,7 @@ function TopoControls() {
       >
         <Maximize size={13} strokeWidth={1.7} />
       </button>
-      <span style={{ width: 1, height: 16, background: 'rgba(255,255,255,0.08)', margin: '0 2px' }} />
+      <span style={{ width: 1, height: 16, background: 'var(--k8s-sep)', margin: '0 2px' }} />
       <button
         type="button"
         onClick={() => zoomOut({ duration: 180 })}
@@ -609,10 +609,10 @@ function TopoTooltip({
         zIndex: 45,
         padding: '9px 11px',
         borderRadius: 11,
-        background: 'rgba(9, 12, 19, 0.96)',
-        border: '1px solid rgba(255,255,255,0.11)',
-        boxShadow: '0 18px 44px rgba(0,0,0,0.65)',
-        color: '#cbd5e1',
+        background: 'var(--k8s-tooltip-bg)',
+        border: '1px solid var(--k8s-tooltip-border)',
+        boxShadow: 'var(--k8s-tooltip-shadow)',
+        color: 'var(--k8s-text-mid)',
         fontSize: 11,
         pointerEvents: 'none',
       }}
@@ -623,7 +623,7 @@ function TopoTooltip({
           style={{
             fontSize: 12,
             fontWeight: 600,
-            color: '#F1F5F9',
+            color: 'var(--k8s-text-strong)',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
@@ -637,7 +637,7 @@ function TopoTooltip({
               marginLeft: 'auto',
               fontFamily: 'var(--font-geist-mono, "Geist Mono", ui-monospace, monospace)',
               fontSize: 10,
-              color: '#94a3b8',
+              color: 'var(--k8s-text-soft)',
               flexShrink: 0,
             }}
           >
@@ -645,8 +645,8 @@ function TopoTooltip({
           </span>
         )}
       </div>
-      {meta && <div style={{ color: '#94a3b8', lineHeight: 1.35 }}>{meta}</div>}
-      <div style={{ marginTop: 5, color: '#64748b', fontSize: 10 }}>
+      {meta && <div style={{ color: 'var(--k8s-text-soft)', lineHeight: 1.35 }}>{meta}</div>}
+      <div style={{ marginTop: 5, color: 'var(--k8s-text-muted)', fontSize: 10 }}>
         {data.kind === 'resource'
           ? `${health} · Click to inspect`
           : data.kind === 'root'
@@ -799,7 +799,7 @@ function K8sTopologyInner({
             variant={BackgroundVariant.Dots}
             gap={22}
             size={1}
-            color="rgba(255,255,255,0.055)"
+            color="var(--k8s-dot)"
           />
         </ReactFlow>
         <TopoControls />

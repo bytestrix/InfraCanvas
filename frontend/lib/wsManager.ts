@@ -38,10 +38,14 @@ function getStore() {
 export function connectVM(code: string): void {
   const existing = sockets.get(code)
   if (existing) {
-    if (existing.ws.readyState === WebSocket.OPEN) return
+    // Never tear down a live or still-connecting socket. Tearing down
+    // CONNECTING sockets from duplicate mount effects leaked the old socket,
+    // which kept receiving the same broadcasts and rendered every EXEC_DATA
+    // line twice in the terminal.
+    if (existing.ws.readyState === WebSocket.OPEN || existing.ws.readyState === WebSocket.CONNECTING) return
     existing.destroyed = true
-    existing.ws.close()
     if (existing.reconnectTimer) clearTimeout(existing.reconnectTimer)
+    existing.ws.close()
     sockets.delete(code)
   }
 
@@ -60,6 +64,7 @@ function _openSocket(code: string, attempt: number): void {
   sockets.set(code, entry)
 
   entry.ws.onopen = () => {
+    if (sockets.get(code) !== entry) { entry.ws.close(); return }
     entry.attempt = 0 // reset backoff on success
     const msg: WsOutbound = { type: 'PAIR', data: { code } }
     entry.ws.send(JSON.stringify(msg))
@@ -67,6 +72,7 @@ function _openSocket(code: string, attempt: number): void {
   }
 
   entry.ws.onmessage = (event) => {
+    if (sockets.get(code) !== entry || entry.destroyed) return
     let parsed: WsInbound
     try {
       parsed = JSON.parse(event.data)
@@ -78,15 +84,17 @@ function _openSocket(code: string, attempt: number): void {
   }
 
   entry.ws.onerror = () => {
+    if (sockets.get(code) !== entry || entry.destroyed) return
     // onerror always fires before onclose — just let onclose handle recovery
     getStore().setVMError(code, 'Connection error — retrying...')
   }
 
   entry.ws.onclose = (event) => {
-    const current = sockets.get(code)
-    if (!current || current.destroyed) return // intentional close
+    // Ignore close events from a socket that has already been replaced, or
+    // its backoff timer would delete the newer socket and open another one.
+    if (sockets.get(code) !== entry || entry.destroyed) return
 
-    if (current.serverRejected) return // server already sent ERROR — don't reconnect
+    if (entry.serverRejected) return // server already sent ERROR — don't reconnect
 
     if (event.code === 1000) {
       // Clean close from server side (e.g. session expired)
@@ -95,15 +103,14 @@ function _openSocket(code: string, attempt: number): void {
     }
 
     // Abnormal close — schedule reconnect with exponential backoff + jitter
-    const delay = _backoffDelay(current.attempt)
-    console.warn(`[wsManager] Disconnected (code=${event.code}) — reconnecting in ${delay}ms (attempt ${current.attempt + 1})`)
+    const delay = _backoffDelay(entry.attempt)
+    console.warn(`[wsManager] Disconnected (code=${event.code}) — reconnecting in ${delay}ms (attempt ${entry.attempt + 1})`)
     getStore().setVMStatus(code, 'connecting')
 
-    current.reconnectTimer = setTimeout(() => {
-      const c = sockets.get(code)
-      if (!c || c.destroyed) return
+    entry.reconnectTimer = setTimeout(() => {
+      if (sockets.get(code) !== entry || entry.destroyed) return
       sockets.delete(code)
-      _openSocket(code, current.attempt + 1)
+      _openSocket(code, entry.attempt + 1)
     }, delay)
   }
 }

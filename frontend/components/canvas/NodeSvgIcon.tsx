@@ -160,6 +160,23 @@ export default function NodeSvgIcon({ type, size = 16 }: Props) {
         <path d="M4 12v5c0 1.66 3.58 3 8 3s8-1.34 8-3v-5"/>
       </svg>
     )
+    case 'image':
+    case 'image_group': return (
+      <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={DOCK} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="4" y="5" width="16" height="14" rx="2.5"/>
+        <circle cx="9" cy="10" r="1.4" fill={DOCK} stroke="none"/>
+        <path d="M5.5 17l4.5-4 3.2 2.8L16 13l2.5 2.5"/>
+        <path d="M7 2.8h10M8.5 21.2h7" opacity="0.55"/>
+      </svg>
+    )
+    case 'network': return (
+      <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={DOCK} strokeWidth="1.8" strokeLinecap="round">
+        <circle cx="12" cy="5" r="2.3"/>
+        <circle cx="5" cy="18" r="2.3"/>
+        <circle cx="19" cy="18" r="2.3"/>
+        <path d="M10.8 7l-4.4 8.8M13.2 7l4.4 8.8M7.4 18h9.2"/>
+      </svg>
+    )
     default: return (
       <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={INK3} strokeWidth="1.8" strokeLinecap="round">
         <rect x="4" y="4" width="16" height="16" rx="3"/>

@@ -113,6 +113,9 @@ export const TOPO_R_LEAF_START = 560
 export const TOPO_LEAF_RING_STEP = 34
 export const TOPO_LEAF_SPACING = 23
 
+/** Max inverse zoom the topology DOM writes at the near bucket (>= 0.95). */
+export const TOPO_LEAF_LABEL_INV = 1.1
+
 /** Minimum angular wedge per resource type (degrees). */
 export const TOPO_MIN_TYPE_DEG = 26
 
@@ -200,6 +203,77 @@ function labelSideForAngle(angle: number): TopoLabelSide {
   if (deg > 40 && deg <= 100) return 'bottom'
   if (deg > 100 || deg <= -125) return 'left'
   return 'top'
+}
+
+interface TopoRect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+function topoLeafLabelSize(label: string): { w: number; h: number } {
+  const textW = Math.min(200, Math.ceil(label.length * 6.6))
+  return { w: textW + 14, h: 20 }
+}
+
+function topoHubLabelSize(
+  label: string,
+  subtitle: string | undefined,
+  count: number | undefined,
+): { w: number; h: number } {
+  const titleW = Math.min(190, Math.ceil(label.length * 7.2))
+  const countW = typeof count === 'number' ? Math.max(24, Math.ceil(String(count).length * 6) + 16) : 0
+  const headW = titleW + (countW ? countW + 5 : 0)
+  const subW = subtitle ? Math.min(190, Math.ceil(subtitle.length * 6.0)) : 0
+  return { w: Math.max(headW, subW) + 18, h: subtitle ? 40 : 26 }
+}
+
+function topoLabelRectAt(
+  cx: number,
+  cy: number,
+  radius: number,
+  side: TopoLabelSide,
+  size: { w: number; h: number },
+  inv: number,
+  gap: number,
+): TopoRect {
+  const w = size.w * inv
+  const h = size.h * inv
+  switch (side) {
+    case 'left':
+      return { x: cx - radius - gap - w, y: cy - h / 2, w, h }
+    case 'top':
+      return { x: cx - w / 2, y: cy - radius - gap - h, w, h }
+    case 'bottom':
+      return { x: cx - w / 2, y: cy + radius + gap, w, h }
+    default:
+      return { x: cx + radius + gap, y: cy - h / 2, w, h }
+  }
+}
+
+function topoRectsOverlap(a: TopoRect, b: TopoRect, margin = 0): boolean {
+  return (
+    a.x - margin < b.x + b.w &&
+    a.x + a.w + margin > b.x &&
+    a.y - margin < b.y + b.h &&
+    a.y + a.h + margin > b.y
+  )
+}
+
+function topoCircleRectOverlap(cx: number, cy: number, radius: number, r: TopoRect, margin = 0): boolean {
+  const nx = Math.max(r.x, Math.min(cx, r.x + r.w))
+  const ny = Math.max(r.y, Math.min(cy, r.y + r.h))
+  const dx = cx - nx
+  const dy = cy - ny
+  const rr = radius + margin
+  return dx * dx + dy * dy < rr * rr
+}
+
+function topoLeafSideOrder(angle: number): TopoLabelSide[] {
+  const preferred = labelSideForAngle(angle)
+  const all: TopoLabelSide[] = ['right', 'bottom', 'left', 'top']
+  return [preferred, ...all.filter((s) => s !== preferred)]
 }
 
 // ─── Layout ─────────────────────────────────────────────────────────────────
@@ -312,6 +386,7 @@ export function computeK8sTopology(nodes: GraphNode[], clusterNameOverride?: str
     data: K8sTopoNodeData,
   ) => {
     positions.set(id, { x: cx, y: cy, radius })
+    placedNodes.push({ x: cx, y: cy, r: radius })
     rfNodes.push({
       id,
       type: 'k8sTopo',
@@ -340,6 +415,24 @@ export function computeK8sTopology(nodes: GraphNode[], clusterNameOverride?: str
     })
   }
 
+  // Occupied world-space for collision-free zoomed-in leaf labels. Every hub
+  // label is reserved at the near-zoom inverse scale, and leaf positions are
+  // only committed together with a label slot that clears all nodes and labels.
+  const placedNodes: Array<{ x: number; y: number; r: number }> = []
+  const placedLabels: TopoRect[] = []
+  const reserveHubLabel = (
+    cx: number,
+    cy: number,
+    radius: number,
+    side: TopoLabelSide,
+    label: string,
+    subtitle: string | undefined,
+    count: number,
+  ) => {
+    const size = topoHubLabelSize(label, subtitle, count)
+    placedLabels.push(topoLabelRectAt(cx, cy, radius, side, size, TOPO_LEAF_LABEL_INV, 8))
+  }
+
   // 4. Root hub at the origin.
   addNode(TOPO_ROOT_ID, 0, 0, TOPO_ROOT_RADIUS, {
     kind: 'root',
@@ -355,6 +448,8 @@ export function computeK8sTopology(nodes: GraphNode[], clusterNameOverride?: str
     groupId: null,
     labelSide: 'right',
   })
+
+  reserveHubLabel(0, 0, TOPO_ROOT_RADIUS, 'right', 'Kubernetes', clusterName, totalResources)
 
   // 5. Group hubs on the middle ring.
   for (const g of groups) {
@@ -376,6 +471,15 @@ export function computeK8sTopology(nodes: GraphNode[], clusterNameOverride?: str
       groupKey: g.spec.key,
       labelSide: labelSideForAngle(g.mid),
     })
+    reserveHubLabel(
+      cx,
+      cy,
+      TOPO_GROUP_RADIUS,
+      labelSideForAngle(g.mid),
+      g.spec.label,
+      `${g.resources.length} resources · ${g.types.length} types`,
+      g.resources.length,
+    )
     addEdge(TOPO_ROOT_ID, gid, 'root', g.spec.color, TOPO_ROOT_RADIUS, TOPO_GROUP_RADIUS, gid)
   }
 
@@ -402,6 +506,15 @@ export function computeK8sTopology(nodes: GraphNode[], clusterNameOverride?: str
       typeKey: p.spec.key,
       labelSide: labelSideForAngle(p.mid),
     })
+    reserveHubLabel(
+      tx,
+      ty,
+      TOPO_TYPE_RADIUS,
+      labelSideForAngle(p.mid),
+      p.spec.label,
+      statusSubtitle(p.hc, p.resources.length, p.spec.key),
+      p.resources.length,
+    )
     addEdge(gid, tid, 'group', p.spec.color, TOPO_GROUP_RADIUS, TOPO_TYPE_RADIUS, gid)
 
     typeInfos.push({
@@ -414,19 +527,95 @@ export function computeK8sTopology(nodes: GraphNode[], clusterNameOverride?: str
       resources: p.resources,
     })
 
-    // Fill the type's wedge on concentric rings, inner ring first.
+    // Fill the type's wedge on concentric rings, inner ring first. Each leaf
+    // is only placed when both its circle and its outward-first label rect are
+    // free of every previously placed node and label. Leaves that cannot fit a
+    // ring (usually near top/bottom where wide labels collide) roll to the
+    // next ring, which gives them more arc length without widening the wedge.
     const wedge = Math.max(1e-6, p.end - p.start)
-    let idx = 0
+    let remaining = [...p.resources]
     let ring = 0
-    while (idx < p.resources.length && ring < 200) {
+    while (remaining.length > 0 && ring < 400) {
       const radius = TOPO_R_LEAF_START + ring * TOPO_LEAF_RING_STEP
       const arc = wedge * radius
       // Leave half a spacing clear on both wedge edges so neighbours never touch.
       const capacity = Math.max(1, Math.floor((arc - TOPO_LEAF_SPACING) / TOPO_LEAF_SPACING) + 1)
-      const take = Math.min(capacity, p.resources.length - idx)
-      for (let j = 0; j < take; j++) {
-        const res = p.resources[idx + j]
+      const take = Math.min(capacity, remaining.length)
+      const nextRemaining: GraphNode[] = []
+      for (let j = 0; j < remaining.length; j++) {
+        if (j >= take) {
+          nextRemaining.push(remaining[j])
+          continue
+        }
+        const res = remaining[j]
         const angle = p.start + (wedge * (j + 0.5)) / take
+        const lx = Math.cos(angle) * radius
+        const ly = Math.sin(angle) * radius
+
+        const nodeBlocked =
+          placedNodes.some((c) => Math.hypot(lx - c.x, ly - c.y) < TOPO_LEAF_RADIUS + c.r + 0.5) ||
+          placedLabels.some((r) => topoCircleRectOverlap(lx, ly, TOPO_LEAF_RADIUS, r, 1))
+        if (nodeBlocked) {
+          nextRemaining.push(res)
+          continue
+        }
+
+        const size = topoLeafLabelSize(res.label)
+        let side: TopoLabelSide | null = null
+        let rect: TopoRect | null = null
+        for (const candidate of topoLeafSideOrder(angle)) {
+          const candidateRect = topoLabelRectAt(
+            lx,
+            ly,
+            TOPO_LEAF_RADIUS,
+            candidate,
+            size,
+            TOPO_LEAF_LABEL_INV,
+            6,
+          )
+          const hitsNode = placedNodes.some((c) =>
+            topoCircleRectOverlap(c.x, c.y, c.r, candidateRect, 2),
+          )
+          if (hitsNode) continue
+          if (placedLabels.some((r) => topoRectsOverlap(candidateRect, r, 2))) continue
+          side = candidate
+          rect = candidateRect
+          break
+        }
+        if (!side || !rect) {
+          nextRemaining.push(res)
+          continue
+        }
+
+        addNode(res.id, lx, ly, TOPO_LEAF_RADIUS, {
+          kind: 'resource',
+          label: res.label,
+          health: res.health,
+          color: p.spec.color,
+          iconType: p.spec.iconType,
+          radius: TOPO_LEAF_RADIUS,
+          parentId: tid,
+          groupId: gid,
+          groupKey: p.groupKey,
+          typeKey: p.spec.key,
+          resourceId: res.id,
+          resourceType: res.type,
+          namespace: typeof res.metadata?.namespace === 'string' ? res.metadata.namespace : undefined,
+          labelSide: side,
+        })
+        placedLabels.push(rect)
+        addEdge(tid, res.id, 'leaf', p.spec.color, TOPO_TYPE_RADIUS, TOPO_LEAF_RADIUS, gid)
+      }
+      remaining = nextRemaining
+      ring += 1
+    }
+    // Pathological graphs fall back to deterministic outer spokes rather than
+    // dropping resources from the topology.
+    if (remaining.length > 0) {
+      const radius = TOPO_R_LEAF_START + ring * TOPO_LEAF_RING_STEP
+      for (let j = 0; j < remaining.length; j++) {
+        const res = remaining[j]
+        const angle = p.start + (wedge * (j + 0.5)) / remaining.length
         const lx = Math.cos(angle) * radius
         const ly = Math.sin(angle) * radius
         addNode(res.id, lx, ly, TOPO_LEAF_RADIUS, {
@@ -447,8 +636,6 @@ export function computeK8sTopology(nodes: GraphNode[], clusterNameOverride?: str
         })
         addEdge(tid, res.id, 'leaf', p.spec.color, TOPO_TYPE_RADIUS, TOPO_LEAF_RADIUS, gid)
       }
-      idx += take
-      ring += 1
     }
   }
 

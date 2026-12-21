@@ -252,9 +252,55 @@ html, body {
   overflow: hidden;
   background:
     radial-gradient(900px 560px at 50% 46%, rgba(26, 40, 68, 0.48) 0%, rgba(7, 9, 15, 0) 70%),
-    #07090f;
-  color: #e2e8f0;
+    var(--k8s-bg);
+  color: var(--k8s-text);
   color-scheme: dark;
+  --k8s-bg: #07090f;
+  --k8s-text: #e2e8f0;
+  --k8s-text-strong: #F1F5F9;
+  --k8s-text-mid: #cbd5e1;
+  --k8s-text-soft: #94A3B8;
+  --k8s-text-muted: #64748b;
+  --k8s-dot: rgba(255,255,255,0.055);
+  --k8s-panel-bg: rgba(11, 14, 22, 0.92);
+  --k8s-panel-border: rgba(255,255,255,0.09);
+  --k8s-panel-shadow: 0 12px 32px rgba(0,0,0,0.55);
+  --k8s-sep: rgba(255,255,255,0.08);
+  --k8s-tooltip-bg: rgba(9, 12, 19, 0.96);
+  --k8s-tooltip-border: rgba(255,255,255,0.11);
+  --k8s-tooltip-shadow: 0 18px 44px rgba(0,0,0,0.65);
+  --k8s-node-core: #0a0d14;
+  --k8s-node-shadow: 0 1px 3px rgba(0,0,0,0.5);
+  --k8s-hub-core: rgba(8,11,18,0.98);
+  --k8s-hub-inset: rgba(255,255,255,0.12);
+  --k8s-selected: #c084fc;
+  --k8s-selected-border: #d8b4fe;
+}
+[data-theme="light"] .k8s-topo {
+  color-scheme: light;
+  background:
+    radial-gradient(900px 560px at 50% 46%, rgba(99, 102, 241, 0.10) 0%, rgba(244, 246, 251, 0) 70%),
+    var(--k8s-bg);
+  --k8s-bg: #f4f6fb;
+  --k8s-text: #1e293b;
+  --k8s-text-strong: #0f172a;
+  --k8s-text-mid: #334155;
+  --k8s-text-soft: #64748b;
+  --k8s-text-muted: #94a3b8;
+  --k8s-dot: rgba(15,23,42,0.14);
+  --k8s-panel-bg: rgba(255, 255, 255, 0.94);
+  --k8s-panel-border: rgba(15,23,42,0.12);
+  --k8s-panel-shadow: 0 10px 26px rgba(15,23,42,0.14);
+  --k8s-sep: rgba(15,23,42,0.12);
+  --k8s-tooltip-bg: rgba(255, 255, 255, 0.97);
+  --k8s-tooltip-border: rgba(15,23,42,0.12);
+  --k8s-tooltip-shadow: 0 14px 34px rgba(15,23,42,0.16);
+  --k8s-node-core: #ffffff;
+  --k8s-node-shadow: 0 1px 3px rgba(15,23,42,0.18);
+  --k8s-hub-core: #ffffff;
+  --k8s-hub-inset: rgba(15,23,42,0.08);
+  --k8s-selected: #7c3aed;
+  --k8s-selected-border: #6d28d9;
 }
 .k8s-topo .react-flow {
   background: transparent !important;
@@ -410,11 +456,13 @@ html, body {
   font-size: 9px;
 }
 
-/* Resource leaf labels appear only for the hovered or selected leaf (and via
-   the tooltip); showing every leaf name at once would collide at any zoom. */
+/* Resource leaf labels appear when zoomed in (data-zoom="near", zoom >= 0.95),
+   where topology layout reserved collision-free label slots, plus on the
+   hovered/selected leaf at any zoom. */
 .k8s-topo .k8s-topo-label.is-leaf {
   display: none !important;
 }
+.k8s-topo[data-zoom="near"] .k8s-topo-label.is-leaf,
 .k8s-topo .k8s-topo-node.is-leaf:hover .k8s-topo-label.is-leaf,
 .k8s-topo .k8s-topo-node.is-leaf.is-active .k8s-topo-label.is-leaf {
   display: flex !important;
@@ -433,6 +481,40 @@ html, body {
 }
 .k8s-topo button:active {
   background: rgba(255, 255, 255, 0.12) !important;
+}
+
+[data-theme="light"] .k8s-topo .react-flow__background pattern circle {
+  fill: var(--k8s-dot) !important;
+}
+[data-theme="light"] .k8s-topo .k8s-topo-label {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+[data-theme="light"] .k8s-topo .k8s-topo-label.is-leaf {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.1);
+}
+[data-theme="light"] .k8s-topo .k8s-topo-label-title { color: #0f172a; }
+[data-theme="light"] .k8s-topo .k8s-topo-label.is-leaf .k8s-topo-label-title { color: #1e293b; }
+[data-theme="light"] .k8s-topo .k8s-topo-label-sub { color: #64748b; }
+[data-theme="light"] .k8s-topo .k8s-topo-label-count {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+[data-theme="light"] .k8s-topo .k8s-topo-node.is-leaf.is-active .k8s-topo-label.is-leaf,
+[data-theme="light"] .k8s-topo .k8s-topo-node.is-leaf:hover .k8s-topo-label.is-leaf {
+  background: rgba(255, 255, 255, 0.99) !important;
+  border-color: rgba(124, 58, 237, 0.5) !important;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16) !important;
+}
+[data-theme="light"] .k8s-topo button:hover {
+  color: #0f172a !important;
+  background: rgba(15, 23, 42, 0.06) !important;
+}
+[data-theme="light"] .k8s-topo button:active {
+  background: rgba(15, 23, 42, 0.1) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
