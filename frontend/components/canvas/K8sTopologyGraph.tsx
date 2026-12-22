@@ -341,7 +341,7 @@ function TopoNodeImpl({ id, data }: NodeProps<K8sTopoNodeData>) {
 
   return (
     <div
-      className={`k8s-topo-node k8s-topo-${kind}${active ? ' is-active' : ''}${related ? ' is-related' : ''}${searchMatch ? ' is-search' : ''}${searchContextHub ? ' is-search-context' : ''}${searchDim ? ' is-search-dim' : ''}`}
+      className={`k8s-topo-node k8s-topo-${kind}${isLeaf ? ' is-leaf' : ''}${active ? ' is-active' : ''}${related ? ' is-related' : ''}${searchMatch ? ' is-search' : ''}${searchContextHub ? ' is-search-context' : ''}${searchDim ? ' is-search-dim' : ''}`}
       style={{
         position: 'relative',
         width: size,
