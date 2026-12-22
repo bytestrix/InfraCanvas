@@ -30,33 +30,50 @@ It runs on your machine. The self-hosted binary has no account, no telemetry and
 
 ## Quick start
 
-**On your laptop or any machine, localhost only:**
+Want to look around first? Open the [live demo](https://demo.infracanvas.app/?token=demo). It is a hosted demo on InfraCanvas Cloud with sample infrastructure. The self-hosted binary below needs no account.
+
+There are two ways to use InfraCanvas. Pick the one that matches what you want to watch.
+
+### Option 1: Run it on a machine
+
+This watches the machine you run it on: Docker, Podman, LXD/Incus, systemd, PM2 and plain processes. If the machine already has a kubeconfig, it connects to that cluster too.
+
+1. Download the binary and start it:
+
+   ```bash
+   os=$(uname -s | tr '[:upper:]' '[:lower:]'); arch=$(uname -m)
+   [ "$arch" = x86_64 ] && arch=amd64; [ "$arch" = aarch64 ] && arch=arm64
+   curl -fsSLo infracanvas "https://github.com/bytestrix/InfraCanvas/releases/latest/download/infracanvas-$os-$arch"
+   chmod +x infracanvas && ./infracanvas serve --no-tunnel --private
+   ```
+
+2. Open the `http://localhost:7777/?token=…` URL printed in the terminal.
+
+That is it. `--private` binds to `127.0.0.1` and turns off the tunnel, so only you can reach it.
+
+Other ways to run it:
+
+- **Linux VM as a systemd service:** [run the installer](docs/install.md#on-a-linux-vm-with-the-installer) with `--private`. Leave off `--private` to open a Cloudflare quick-tunnel, which puts a dashboard with terminal access on the internet behind a token. Read [the install guide](docs/install.md#on-a-linux-vm-with-the-installer) before doing that.
+- **Docker:** see [Docker](docs/install.md#docker). It runs the same binary in a container.
+- **More than one machine:** install the agent on other VMs with `--join`, so they stream to the same dashboard without opening a port. See [Other VMs](docs/multi-machine.md#other-vms).
+
+### Option 2: Connect a Kubernetes cluster with a kubeconfig
+
+Use this when InfraCanvas runs on your laptop or a hub machine and you want it to watch a separate Kubernetes cluster. Nothing is installed in the cluster.
+
+1. Start InfraCanvas on a machine that can reach the cluster API server. Option 1 above is enough.
+2. In the dashboard, click **+** next to **Clusters** and drop in your kubeconfig file.
+3. If the file has several contexts, choose the cluster you want. InfraCanvas checks what the credentials can do, connects, and saves the cluster in the sidebar.
+
+On startup InfraCanvas also connects to the current context in `$KUBECONFIG` or `~/.kube/config` automatically. Turn that off with `--discover-local-kubeconfig=false`.
+
+To make a self-contained kubeconfig for one cluster:
 
 ```bash
-os=$(uname -s | tr '[:upper:]' '[:lower:]'); arch=$(uname -m)
-[ "$arch" = x86_64 ] && arch=amd64; [ "$arch" = aarch64 ] && arch=arm64
-curl -fsSLo infracanvas "https://github.com/bytestrix/InfraCanvas/releases/latest/download/infracanvas-$os-$arch"
-chmod +x infracanvas && ./infracanvas serve --no-tunnel --private
+kubectl config view --minify --flatten > this-cluster-only.yaml
 ```
 
-Open the `http://localhost:7777/?token=…` URL it prints. It finds Docker, Podman and your current kubeconfig context on its own.
-
-**With Docker:**
-
-```bash
-docker run -d --name infracanvas --pid=host --network=host \
-  -v /var/run/docker.sock:/var/run/docker.sock -v infracanvas:/data \
-  ghcr.io/bytestrix/infracanvas:latest serve --no-tunnel --private
-docker logs infracanvas   # prints the URL
-```
-
-**On a Linux VM, as a systemd service:**
-
-```bash
-curl -fsSL https://github.com/bytestrix/InfraCanvas/releases/latest/download/install.sh | bash -s -- --private
-```
-
-Leave off `--private` and the installer opens a Cloudflare quick-tunnel and prints a public HTTPS URL. That's handy, but it puts a dashboard with terminal access on the internet behind a token, so read [the install guide](docs/install.md#on-a-linux-vm-with-the-installer) first.
+See [Multiple machines and clusters](docs/multi-machine.md#kubernetes-clusters) for details, including kubeconfigs from EKS, GKE and AKS.
 
 ## What it shows
 
