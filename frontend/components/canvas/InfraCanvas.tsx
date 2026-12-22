@@ -1131,6 +1131,7 @@ export default function InfraCanvas({ vm, clusterName, onBack }: InfraCanvasProp
             <K8sTopologyGraph
               graph={vm.graph}
               clusterName={clusterName}
+              searchQuery={searchQuery}
               onSelectType={(typeKey) => handleTopoSelection({ kind: 'type', key: typeKey })}
               onSelectGroup={(groupKey) => handleTopoSelection({ kind: 'group', key: groupKey })}
               onSelectAll={() => handleTopoSelection({ kind: 'all' })}

@@ -241,8 +241,8 @@ html, body {
 }
 
 
-/* ─── Kubernetes Overview topology ───────────────────────────────────────────
-   Cluster Overview renders a radial Kubernetes graph (root → groups → type
+/* ─── Kubernetes Canvas topology ─────────────────────────────────────────────
+   Cluster Canvas renders a radial Kubernetes graph (root → groups → type
    hubs → resource leaves). Like the Canvas it is always dark so it reads the
    same in light and dark app themes. All overrides are scoped to `.k8s-topo`. */
 .k8s-topo {
@@ -475,6 +475,22 @@ html, body {
   z-index: 30;
 }
 
+/* Live Canvas search: matching resources always show their label and get a
+   cyan highlight, while non-matching nodes and edges dim out of the way. */
+.k8s-topo .k8s-topo-node.is-leaf.is-search .k8s-topo-label.is-leaf {
+  display: flex !important;
+  background: rgba(8, 13, 22, 0.98) !important;
+  border-color: rgba(56, 189, 248, 0.7) !important;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.35), 0 6px 18px rgba(0, 0, 0, 0.6) !important;
+  z-index: 32;
+}
+.k8s-topo .react-flow__node:has(.k8s-topo-node.is-search) {
+  z-index: 100 !important;
+}
+.k8s-topo .react-flow__node:has(.k8s-topo-node.is-search-context) {
+  z-index: 50 !important;
+}
+
 .k8s-topo button:hover {
   color: #f1f5f9 !important;
   background: rgba(255, 255, 255, 0.07) !important;
@@ -508,6 +524,11 @@ html, body {
   background: rgba(255, 255, 255, 0.99) !important;
   border-color: rgba(124, 58, 237, 0.5) !important;
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16) !important;
+}
+[data-theme="light"] .k8s-topo .k8s-topo-node.is-leaf.is-search .k8s-topo-label.is-leaf {
+  background: rgba(255, 255, 255, 0.99) !important;
+  border-color: rgba(2, 132, 199, 0.6) !important;
+  box-shadow: 0 0 14px rgba(2, 132, 199, 0.22), 0 6px 18px rgba(15, 23, 42, 0.16) !important;
 }
 [data-theme="light"] .k8s-topo button:hover {
   color: #0f172a !important;

@@ -54,11 +54,23 @@ interface TopoActiveRef {
 interface TopoState {
   hovered: TopoActiveRef | null
   selected: TopoActiveRef | null
+  searchActive: boolean
+  searchMatchIds: Set<string>
+  searchContextIds: Set<string>
   pointer: { x: number; y: number }
 }
 
+const EMPTY_ID_SET = new Set<string>()
+
 function createTopoStore() {
-  let state: TopoState = { hovered: null, selected: null, pointer: { x: 0, y: 0 } }
+  let state: TopoState = {
+    hovered: null,
+    selected: null,
+    searchActive: false,
+    searchMatchIds: EMPTY_ID_SET,
+    searchContextIds: EMPTY_ID_SET,
+    pointer: { x: 0, y: 0 },
+  }
   const listeners = new Set<() => void>()
   const emit = () => {
     for (const l of listeners) l()
@@ -99,6 +111,17 @@ function createTopoStore() {
       if (state.pointer.x === x && state.pointer.y === y) return
       set({ pointer: { x, y } })
     },
+    setSearch(matchIds: Set<string>, contextIds: Set<string>, active: boolean) {
+      if (
+        state.searchActive === active &&
+        state.searchMatchIds === matchIds &&
+        state.searchContextIds === contextIds
+      ) {
+        return
+      }
+      state = { ...state, searchActive: active, searchMatchIds: matchIds, searchContextIds: contextIds }
+      emit()
+    },
   }
 }
 
@@ -123,6 +146,41 @@ interface TopoHandlers {
 
 function activeRefFor(id: string, d: K8sTopoNodeData): TopoActiveRef {
   return { id, kind: d.kind, parentId: d.parentId, groupId: d.groupId }
+}
+
+// Local fallback matcher for callers that do not pass precomputed search ids.
+function nodeMatchesSearch(node: GraphNode, query: string): boolean {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  if (terms.length === 0) return false
+  const m = (node.metadata ?? {}) as Record<string, unknown>
+  const parts: string[] = [node.label ?? '', node.id ?? '', node.type ?? '', typeLabel(node.type)]
+  const push = (v: unknown) => {
+    if (typeof v === 'string' && v) parts.push(v)
+    else if (typeof v === 'number') parts.push(String(v))
+  }
+  for (const key of [
+    'name', 'app', 'image', 'clusterIP', 'ip', 'ip_address', 'hostname',
+    'node', 'nodeName', 'host', 'message', 'objectName', 'objectKind',
+    'serviceType', 'storageClass', 'category', 'namespace',
+  ]) {
+    push(m[key])
+  }
+  if (m.labels && typeof m.labels === 'object') {
+    for (const [k, v] of Object.entries(m.labels as Record<string, unknown>)) {
+      push(k)
+      push(v)
+    }
+  }
+  if (m.annotations && typeof m.annotations === 'object') {
+    let n = 0
+    for (const [k, v] of Object.entries(m.annotations as Record<string, unknown>)) {
+      push(k)
+      if (n < 40) push(v)
+      n += 1
+    }
+  }
+  const hay = parts.join(' ').toLowerCase()
+  return terms.every((t) => hay.includes(t))
 }
 
 // ─── Node visuals ────────────────────────────────────────────────────────────
@@ -243,11 +301,18 @@ function TopoNodeImpl({ id, data }: NodeProps<K8sTopoNodeData>) {
       else if (data.kind === 'group' && a.groupId === id) rel = 'group'
       else rel = 'dim'
     }
-    return `${rel}|${s.hovered?.id === id ? '1' : '0'}|${s.selected?.id === id ? '1' : '0'}`
+    const searchMatch = s.searchActive && s.searchMatchIds.has(id)
+    const searchRelated = s.searchActive && s.searchContextIds.has(id)
+    return `${rel}|${s.hovered?.id === id ? '1' : '0'}|${s.selected?.id === id ? '1' : '0'}|${s.searchActive ? '1' : '0'}|${searchMatch ? '1' : '0'}|${searchRelated ? '1' : '0'}`
   })
-  const [rel, hv, sv] = key.split('|')
+  const [rel, hv, sv, sa, sm, sr] = key.split('|')
   const hovered = hv === '1'
   const selected = sv === '1'
+  const searchActive = sa === '1'
+  const searchMatch = sm === '1'
+  const searchRelated = sr === '1'
+  const searchContextHub = searchRelated && !searchMatch && data.kind !== 'resource'
+  const searchDim = searchActive && !searchRelated
   const store = useContext(TopoStoreContext)!
 
   const { radius, kind, color, iconType } = data
@@ -261,31 +326,33 @@ function TopoNodeImpl({ id, data }: NodeProps<K8sTopoNodeData>) {
   const healthColor = HEALTH_COLORS[health] ?? '#64748b'
   const ref = activeRefFor(id, data)
 
-  const dim = rel === 'dim'
+  const dim = rel === 'dim' || searchDim
   const active = rel === 'self'
   const related = rel === 'child' || rel === 'parent' || rel === 'group'
   const scale = hovered
     ? isLeaf ? 1.55 : isRoot ? 1.06 : 1.12
     : selected
       ? isLeaf ? 1.35 : 1.06
-      : related
-        ? 1.03
-        : 1
+      : searchMatch
+        ? isLeaf ? 1.45 : 1.1
+        : related
+          ? 1.03
+          : 1
 
   return (
     <div
-      className={`k8s-topo-node k8s-topo-${kind}${active ? ' is-active' : ''}${related ? ' is-related' : ''}`}
+      className={`k8s-topo-node k8s-topo-${kind}${active ? ' is-active' : ''}${related ? ' is-related' : ''}${searchMatch ? ' is-search' : ''}${searchContextHub ? ' is-search-context' : ''}${searchDim ? ' is-search-dim' : ''}`}
       style={{
         position: 'relative',
         width: size,
         height: size,
-        opacity: dim ? 0.26 : 1,
+        opacity: searchDim ? 0.18 : dim ? 0.26 : 1,
         transform: `scale(${scale})`,
         transformOrigin: 'center center',
         transition: 'opacity 160ms ease, transform 150ms ease',
         cursor: 'pointer',
         userSelect: 'none',
-        zIndex: hovered || selected ? 24 : related ? 16 : isRoot ? 6 : isGroup ? 5 : isType ? 4 : 1,
+        zIndex: searchMatch ? 30 : searchContextHub ? 18 : hovered || selected ? 24 : related ? 16 : isRoot ? 6 : isGroup ? 5 : isType ? 4 : 1,
       }}
       onMouseEnter={() => store.setHovered(ref)}
       onMouseLeave={() => store.clearHover()}
@@ -299,15 +366,27 @@ function TopoNodeImpl({ id, data }: NodeProps<K8sTopoNodeData>) {
           position: 'absolute',
           inset: isLeaf ? -5 : isRoot ? -11 : isGroup ? -8 : -6,
           borderRadius: '50%',
-          border: `2px solid ${
-            active ? 'var(--k8s-selected)' : hovered ? accent : related ? `${accent}cc` : 'transparent'
+          border: `2px ${searchMatch && !active && !hovered ? 'dashed' : 'solid'} ${
+            active
+              ? 'var(--k8s-selected)'
+              : searchMatch || searchContextHub
+                ? '#38bdf8'
+                : hovered
+                  ? accent
+                  : related
+                    ? `${accent}cc`
+                    : 'transparent'
           }`,
-          opacity: active || hovered || related ? 1 : 0,
+          opacity: active || hovered || related || searchMatch ? 1 : searchContextHub ? 0.6 : 0,
           boxShadow: active
             ? '0 0 18px rgba(168,85,247,0.65)'
-            : hovered || related
-              ? `0 0 14px ${accent}77`
-              : 'none',
+            : searchMatch
+              ? '0 0 20px rgba(56,189,248,0.8)'
+              : searchContextHub
+                ? '0 0 12px rgba(56,189,248,0.42)'
+                : hovered || related
+                  ? `0 0 14px ${accent}77`
+                  : 'none',
           pointerEvents: 'none',
           transition: 'opacity 150ms ease, box-shadow 150ms ease',
           zIndex: 2,
@@ -338,8 +417,12 @@ function TopoNodeImpl({ id, data }: NodeProps<K8sTopoNodeData>) {
             inset: 0,
             borderRadius: '50%',
             background: `radial-gradient(circle at 35% 30%, ${accent}, ${accent}aa 55%, var(--k8s-node-core) 100%)`,
-            border: `1.5px solid ${health === 'healthy' ? `${accent}dd` : healthColor}`,
-            boxShadow: active || hovered ? `0 0 12px ${accent}aa` : 'var(--k8s-node-shadow)',
+            border: `1.5px solid ${searchMatch ? '#7dd3fc' : health === 'healthy' ? `${accent}dd` : healthColor}`,
+            boxShadow: searchMatch
+              ? '0 0 14px rgba(56,189,248,0.85)'
+              : active || hovered
+                ? `0 0 12px ${accent}aa`
+                : 'var(--k8s-node-shadow)',
             transition: 'box-shadow 150ms ease, border-color 150ms ease',
             zIndex: 3,
           }}
@@ -417,6 +500,14 @@ const TopoEdgeImpl = memo(function TopoEdgeImpl({
 }: EdgeProps<K8sTopoEdgeData>) {
   const mode = useTopoStore((s) => {
     if (!data) return 'hidden'
+    if (s.searchActive) {
+      if (data.kind === 'leaf') {
+        return s.searchMatchIds.has(data.targetId) ? 'search-active' : 'search-dim'
+      }
+      const sourceInPath = s.searchContextIds.has(data.sourceId)
+      const targetInPath = s.searchContextIds.has(data.targetId)
+      return sourceInPath && targetInPath ? 'search-active' : 'search-dim'
+    }
     const a = s.hovered ?? s.selected
     if (!a) return 'normal'
     if (a.id === data.sourceId || a.id === data.targetId) return 'active'
@@ -438,27 +529,38 @@ const TopoEdgeImpl = memo(function TopoEdgeImpl({
   if ((endX - startX) * ux + (endY - startY) * uy <= 0) return null
 
   const baseOpacity = data.kind === 'root' ? 0.55 : data.kind === 'group' ? 0.42 : 0.15
-  const opacity = mode === 'normal' ? baseOpacity : mode === 'active' ? 0.92 : 0.05
-  const width = mode === 'active' ? 1.8 : data.kind === 'leaf' ? 0.9 : 1.2
+  const highlighted = mode === 'active' || mode === 'search-active'
+  const opacity =
+    mode === 'normal'
+      ? baseOpacity
+      : mode === 'active'
+        ? 0.92
+        : mode === 'search-active'
+          ? 0.95
+          : mode === 'search-dim'
+            ? 0.04
+            : 0.05
+  const width = highlighted ? 1.8 : data.kind === 'leaf' ? 0.9 : 1.2
+  const stroke = mode === 'search-active' ? '#38bdf8' : data.color
   const d = `M ${startX.toFixed(2)} ${startY.toFixed(2)} L ${endX.toFixed(2)} ${endY.toFixed(2)}`
 
   return (
     <g style={{ pointerEvents: 'none' }} aria-hidden>
-      {mode === 'active' && (
+      {highlighted && (
         <path
           d={d}
           fill="none"
-          stroke={data.color}
+          stroke={stroke}
           strokeWidth={5}
           strokeLinecap="round"
-          opacity={0.22}
+          opacity={mode === 'search-active' ? 0.3 : 0.22}
           vectorEffect="non-scaling-stroke"
         />
       )}
       <path
         d={d}
         fill="none"
-        stroke={data.color}
+        stroke={stroke}
         strokeWidth={width}
         strokeLinecap="round"
         opacity={opacity}
@@ -663,6 +765,10 @@ export interface K8sTopologyGraphProps {
   graph: { nodes: GraphNode[] }
   /** Cluster display name shown as the root hub subtitle. */
   clusterName?: string | null
+  /** Live Canvas search query. Matching resources are highlighted in place. */
+  searchQuery?: string
+  /** Precomputed resource ids matching the current search (optional). */
+  searchMatchIds?: Set<string>
   onSelectType?: (typeKey: string) => void
   onSelectGroup?: (groupKey: string) => void
   onSelectResource?: (resourceId: string) => void
@@ -679,6 +785,8 @@ const MAX_ZOOM = 2.4
 function K8sTopologyInner({
   graph,
   clusterName,
+  searchQuery,
+  searchMatchIds,
   onSelectType,
   onSelectGroup,
   onSelectResource,
@@ -687,6 +795,45 @@ function K8sTopologyInner({
 }: K8sTopologyGraphProps) {
   const layout: K8sTopologyLayout = useMemo(() => computeK8sTopology(graph.nodes, clusterName), [graph.nodes, clusterName])
   const store = useMemo(() => createTopoStore(), [])
+  const searchText = searchQuery?.trim() ?? ''
+  const searchRequested = searchText.length > 0
+  const resolvedSearchMatchIds = useMemo(() => {
+    if (!searchRequested) return EMPTY_ID_SET
+    if (searchMatchIds) return searchMatchIds
+    const ids = new Set<string>()
+    for (const n of graph.nodes) {
+      if (nodeMatchesSearch(n, searchText)) ids.add(n.id)
+    }
+    return ids
+  }, [searchRequested, searchText, searchMatchIds, graph.nodes])
+  const searchContextIds = useMemo(() => {
+    const ids = new Set<string>()
+    if (!searchRequested || resolvedSearchMatchIds.size === 0) return ids
+    const dataById = new Map<string, K8sTopoNodeData>()
+    for (const n of layout.nodes) dataById.set(n.id, n.data)
+    for (const matchId of resolvedSearchMatchIds) {
+      if (!dataById.has(matchId)) continue
+      ids.add(matchId)
+      let cur = dataById.get(matchId)
+      let guard = 0
+      while (cur && cur.parentId && guard < 16) {
+        ids.add(cur.parentId)
+        if (cur.groupId) ids.add(cur.groupId)
+        cur = dataById.get(cur.parentId)
+        guard += 1
+      }
+      if (cur?.groupId) ids.add(cur.groupId)
+    }
+    return ids
+  }, [searchRequested, resolvedSearchMatchIds, layout])
+  const searchActive = searchRequested && resolvedSearchMatchIds.size > 0
+  useEffect(() => {
+    store.setSearch(
+      searchActive ? resolvedSearchMatchIds : EMPTY_ID_SET,
+      searchActive ? searchContextIds : EMPTY_ID_SET,
+      searchActive,
+    )
+  }, [store, searchActive, resolvedSearchMatchIds, searchContextIds])
   const handlersRef = useRef<TopoHandlers>({})
   handlersRef.current = { onSelectType, onSelectGroup, onSelectResource, onSelectAll }
   const nodeDataById = useMemo(() => {
@@ -764,6 +911,35 @@ function K8sTopologyInner({
         onMouseLeave={handleMouseLeave}
       >
         <ZoomSync containerRef={containerRef} />
+        {searchRequested && (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              position: 'absolute',
+              top: 12,
+              right: 14,
+              zIndex: 12,
+              padding: '5px 10px',
+              borderRadius: 999,
+              background: 'var(--k8s-panel-bg)',
+              border: `1px solid ${resolvedSearchMatchIds.size === 0 ? 'rgba(245,158,11,0.45)' : 'rgba(56,189,248,0.5)'}`,
+              boxShadow: 'var(--k8s-panel-shadow)',
+              color: 'var(--k8s-text-mid)',
+              fontSize: 11,
+              pointerEvents: 'none',
+              maxWidth: 320,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span style={{ color: resolvedSearchMatchIds.size === 0 ? '#fbbf24' : '#7dd3fc', fontWeight: 600 }}>
+              {resolvedSearchMatchIds.size === 0 ? 'No matches' : `${resolvedSearchMatchIds.size} match${resolvedSearchMatchIds.size === 1 ? '' : 'es'}`}
+            </span>
+            <span style={{ color: 'var(--k8s-text-soft)' }}> · “{searchText.length > 24 ? `${searchText.slice(0, 24)}…` : searchText}”</span>
+          </div>
+        )}
         <ReactFlow
           className="k8s-topo-flow"
           nodes={layout.nodes}
