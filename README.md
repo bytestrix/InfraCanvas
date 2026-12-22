@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="https://demo.infracanvas.app/?token=demo"><img src="docs/screenshots/canvas-view.png" alt="InfraCanvas Canvas showing a Kubernetes cluster as a radial topology with a central cluster hub branching to resource groups, resource-type hubs and individual resources" width="100%"></a>
+  <a href="https://demo.infracanvas.app/?token=demo"><img src="docs/screenshots/oss-banner.png" alt="InfraCanvas poster showing a live infrastructure map of Kubernetes, Docker and host resources with a terminal one click away" width="100%"></a>
 </p>
 
 You SSH into a box and run `docker ps`, `kubectl get pods`, `ss -tlnp`, `systemctl list-units`, `df -h`, and you still have to piece together what talks to what. InfraCanvas is one Go binary that does that discovery for you and draws it as a graph in your browser. It refreshes every 30 seconds. From any node you can open a shell, tail logs, restart, scale or kill.
