@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -214,9 +215,71 @@ func (m *Manager) LoadPersisted(ctx context.Context) {
 		log.Printf("[clustermgr] read state: %v", err)
 		return
 	}
-	for _, entry := range s.Clusters {
+	clusters, dropped := dedupeClusters(s.Clusters)
+	if len(dropped) > 0 {
+		// Entries persisted before duplicate detection existed (or with a
+		// differently formatted server URL) can repeat the same cluster.
+		// Collapse them so the Clusters list shows one entry per cluster,
+		// and remove the superseded kubeconfig copies.
+		log.Printf("[clustermgr] collapsing %d duplicate cluster entries", len(dropped))
+		if err := runstate.Update(func(s *runstate.State) { s.Clusters = clusters }); err != nil {
+			log.Printf("[clustermgr] persist deduped clusters: %v", err)
+		}
+		for _, entry := range dropped {
+			_ = os.Remove(entry.KubeconfigPath)
+		}
+	}
+	for _, entry := range clusters {
 		m.startAgent(ctx, entry)
 	}
+}
+
+// normalizeServerURL canonicalises an API server URL for duplicate
+// detection, so the same cluster uploaded with a trailing slash or
+// different scheme/host casing still matches the existing entry.
+func normalizeServerURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return strings.TrimRight(raw, "/")
+	}
+	u.Scheme = strings.ToLower(u.Scheme)
+	u.Host = strings.ToLower(u.Host)
+	u.Path = strings.TrimRight(u.Path, "/")
+	return u.String()
+}
+
+// sameCluster reports whether two entries point at the same cluster:
+// same API server (after normalisation) and same kubeconfig context.
+func sameCluster(a, b runstate.ClusterEntry) bool {
+	return a.ContextName == b.ContextName &&
+		normalizeServerURL(a.ServerURL) == normalizeServerURL(b.ServerURL)
+}
+
+// dedupeClusters collapses entries for the same cluster, keeping the most
+// recently added one. It returns the kept entries in their original order
+// plus the dropped duplicates.
+func dedupeClusters(clusters []runstate.ClusterEntry) (kept, dropped []runstate.ClusterEntry) {
+	for _, entry := range clusters {
+		replaced := false
+		for i, existing := range kept {
+			if !sameCluster(existing, entry) {
+				continue
+			}
+			if entry.AddedAt.Before(existing.AddedAt) {
+				dropped = append(dropped, entry)
+			} else {
+				dropped = append(dropped, existing)
+				kept[i] = entry
+			}
+			replaced = true
+			break
+		}
+		if !replaced {
+			kept = append(kept, entry)
+		}
+	}
+	return kept, dropped
 }
 
 // List returns every connected cluster with live online status.
@@ -355,7 +418,7 @@ func (m *Manager) Add(name string, kubeconfigBytes []byte, contextName string, r
 	replaced := false
 	if s, err := runstate.Read(); err == nil {
 		for _, e := range s.Clusters {
-			if e.ServerURL == serverURL && e.ContextName == contextName {
+			if sameCluster(e, runstate.ClusterEntry{ContextName: contextName, ServerURL: serverURL}) {
 				entry = e
 				replaced = true
 				break
@@ -374,6 +437,7 @@ func (m *Manager) Add(name string, kubeconfigBytes []byte, contextName string, r
 	}
 	entry.Name = name
 	entry.ReadOnly = readOnly
+	entry.ServerURL = serverURL
 
 	if err := os.WriteFile(entry.KubeconfigPath, kubeconfigBytes, 0o600); err != nil {
 		return Entry{}, fmt.Errorf("save kubeconfig: %w", err)

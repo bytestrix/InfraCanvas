@@ -124,3 +124,45 @@ func TestAddSameContextTwiceUpdatesInPlace(t *testing.T) {
 		t.Fatalf("want 2 clusters, got %d", len(entries))
 	}
 }
+
+func TestAddSameContextWithTrailingSlashServerURLUpdatesInPlace(t *testing.T) {
+	m := newTestManager(t)
+	stubPing(t, nil)
+
+	first, err := m.Add("", []byte(testKubeconfig), "dev", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Same cluster and context, but the server URL is written with a
+	// trailing slash. This is the same connection, not a new one.
+	variant := []byte("apiVersion: v1\nkind: Config\ncurrent-context: dev\nclusters:\n- name: dev\n  cluster:\n    server: https://127.0.0.1:1/\ncontexts:\n- name: dev\n  context:\n    cluster: dev\n    user: dev\nusers:\n- name: dev\n  user:\n    token: test\n")
+	second, err := m.Add("", variant, "dev", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.ID != second.ID {
+		t.Fatalf("re-adding with a trailing-slash server URL created a new entry: %s vs %s", first.ID, second.ID)
+	}
+	entries, err := m.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("want 1 cluster, got %d", len(entries))
+	}
+}
+
+func TestDedupeClustersKeepsMostRecent(t *testing.T) {
+	clusters := []runstate.ClusterEntry{
+		{ID: "old", ContextName: "kind-kind", ServerURL: "https://127.0.0.1:6443"},
+		{ID: "other", ContextName: "prod", ServerURL: "https://example.com:6443"},
+		{ID: "new", ContextName: "kind-kind", ServerURL: "https://127.0.0.1:6443/"},
+	}
+	kept, dropped := dedupeClusters(clusters)
+	if len(kept) != 2 || len(dropped) != 1 {
+		t.Fatalf("kept %d dropped %d, want 2 and 1", len(kept), len(dropped))
+	}
+	if kept[0].ID != "new" || dropped[0].ID != "old" {
+		t.Fatalf("kept[0]=%s dropped[0]=%s, want new and old", kept[0].ID, dropped[0].ID)
+	}
+}
